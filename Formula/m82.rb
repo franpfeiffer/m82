@@ -1,9 +1,9 @@
 class M82 < Formula
   desc "Chromium browser with vertical tabs and a Zen-style UI"
   homepage "https://github.com/franpfeiffer/m82"
-  url "https://github.com/franpfeiffer/m82/releases/download/v0.1.1/m82-0.1.1-linux-amd64.tar.gz"
-  version "0.1.1"
-  sha256 "76d7aaa1856251af0eca7a3125eccc6d8d4d5e4f1d0dc2f9afb9eaf2de11b8f7"
+  url "https://github.com/franpfeiffer/m82/releases/download/v0.1.2/m82-0.1.2-linux-amd64.tar.gz"
+  version "0.1.2"
+  sha256 "2674a9e1ebbfbb2ddb8d39cdccd10569fa48f4645f3f26910cc8f4d75338d17b"
 
   depends_on arch: :x86_64
   depends_on :linux
