@@ -65,12 +65,14 @@ func (s *Shell) Start() {
 	s.dark = systemDark()
 	s.win = cef.NewWindowComponent(s.owner)
 	s.win.SetOnWindowCreated(func(sender lcl.IObject, w cef.ICefWindow) { s.build() })
-	s.win.SetOnIsFrameless(func(sender lcl.IObject, w cef.ICefWindow, r *bool) { *r = true })
-	s.win.SetOnWithStandardWindowButtons(func(sender lcl.IObject, w cef.ICefWindow, r *bool) { *r = true })
-	s.win.SetOnGetTitlebarHeight(func(sender lcl.IObject, w cef.ICefWindow, h *float32, r *bool) {
-		*h = titlebar
-		*r = true
-	})
+	if mac {
+		s.win.SetOnIsFrameless(func(sender lcl.IObject, w cef.ICefWindow, r *bool) { *r = true })
+		s.win.SetOnWithStandardWindowButtons(func(sender lcl.IObject, w cef.ICefWindow, r *bool) { *r = true })
+		s.win.SetOnGetTitlebarHeight(func(sender lcl.IObject, w cef.ICefWindow, h *float32, r *bool) {
+			*h = titlebar
+			*r = true
+		})
+	}
 	s.win.SetOnGetWindowRuntimeStyle(func(sender lcl.IObject, r *cefTypes.TCefRuntimeStyle) {
 		*r = cefTypes.CEF_RUNTIME_STYLE_CHROME
 	})
@@ -147,12 +149,19 @@ func (s *Shell) apply() {
 	s.column.SetToBoxLayout(cef.TCefBoxLayoutSettings{
 		CrossAxisAlignment: cefTypes.CEF_AXIS_ALIGNMENT_STRETCH,
 		DefaultFlex:        1,
-		InsideBorderInsets: cef.TCefInsets{Top: titlebar, Left: gap, Bottom: gap, Right: right},
+		InsideBorderInsets: cef.TCefInsets{Top: top(), Left: gap, Bottom: gap, Right: right},
 	})
 	s.spacer.SetVisible(!collapsed)
 	s.column.Layout()
 	s.win.Layout()
 	s.place()
+}
+
+func top() int32 {
+	if mac {
+		return titlebar
+	}
+	return gap
 }
 
 func (s *Shell) place() {

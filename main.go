@@ -25,6 +25,7 @@ func init() {
 }
 
 func main() {
+	paths := locateRuntime()
 	if mainProcess() {
 		prepareApplication()
 	}
@@ -37,6 +38,10 @@ func main() {
 	app := cef.Init()
 	if app == nil {
 		os.Exit(1)
+	}
+	if paths.frameworks != "" {
+		app.SetFrameworkDirPath(filepath.Join(paths.frameworks, "Chromium Embedded Framework.framework"))
+		app.SetMainBundlePath(paths.app)
 	}
 	app.SetLogSeverity(cefTypes.LOGSEVERITY_ERROR)
 	app.SetLogFile(filepath.Join(st.Dir, "m82.log"))

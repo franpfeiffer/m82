@@ -2,12 +2,16 @@
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
+arch="${ARCH:-arm64}"
+runtime="$root/runtime/darwin-$arch"
 bin="$root/bin/m82"
-cef="$root/runtime/cef/Release/Chromium Embedded Framework.framework"
-lib="$root/runtime/lib/libenergy-arm64.dylib"
+cef="$runtime/cef/Release/Chromium Embedded Framework.framework"
+lib="$runtime/lib/libenergy-$arch.dylib"
 app="$root/bin/m82.app"
 version="${VERSION:-0.1.0}"
 id="dev.m82.browser"
+identity="${SIGN_IDENTITY:--}"
+entitlements="$root/packaging/macos/entitlements.plist"
 
 for f in "$bin" "$cef" "$lib"; do
   [[ -e "$f" ]] || { echo "missing: $f (run: make runtime build)" >&2; exit 1; }
@@ -32,34 +36,49 @@ plist() {
   <key>CFBundleIconFile</key><string>m82</string>
   <key>NSHighResolutionCapable</key><true/>
   <key>NSSupportsAutomaticGraphicsSwitching</key><true/>
-  <key>LSMinimumSystemVersion</key><string>11.0</string>
+  <key>NSCameraUsageDescription</key><string>Websites you visit may ask to use your camera.</string>
+  <key>NSMicrophoneUsageDescription</key><string>Websites you visit may ask to use your microphone.</string>
+  <key>LSMinimumSystemVersion</key><string>12.0</string>
   <key>LSUIElement</key><$agent/>
-  <key>LSFileQuarantineEnabled</key><true/>
 </dict>
 </plist>
 EOF
 }
 
+sign() {
+  local args=(--force --sign "$identity")
+  [[ "${HARDEN:-1}" == 1 ]] && args+=(--options runtime)
+  [[ "$identity" != "-" ]] && args+=(--timestamp)
+  codesign "${args[@]}" "$@" >/dev/null 2>&1 || codesign "${args[@]}" "$@"
+}
+
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Frameworks" "$app/Contents/Resources"
 cp "$bin" "$app/Contents/MacOS/m82"
-[[ -f "$root/assets/m82.icns" ]] && cp "$root/assets/m82.icns" "$app/Contents/Resources/m82.icns"
 plist "m82" "m82" "$id" false M82Application > "$app/Contents/Info.plist"
 printf 'APPL????' > "$app/Contents/PkgInfo"
+[[ -f "$root/assets/m82.icns" ]] && cp "$root/assets/m82.icns" "$app/Contents/Resources/m82.icns"
 
 cp -R "$cef" "$app/Contents/Frameworks/"
 cp "$lib" "$app/Contents/Frameworks/"
 
+helpers=()
 for kind in "" " (GPU)" " (Renderer)" " (Plugin)" " (Alerts)"; do
   name="m82 Helper$kind"
   suffix="$(echo "$kind" | tr -d ' ()' | tr '[:upper:]' '[:lower:]')"
   helper="$app/Contents/Frameworks/$name.app"
   mkdir -p "$helper/Contents/MacOS"
-  ln "$app/Contents/MacOS/m82" "$helper/Contents/MacOS/$name"
-  ln -s ../.. "$helper/Contents/Frameworks"
+  cp "$bin" "$helper/Contents/MacOS/$name"
   plist "$name" "$name" "$id.helper${suffix:+.$suffix}" true NSApplication > "$helper/Contents/Info.plist"
   printf 'APPL????' > "$helper/Contents/PkgInfo"
+  helpers+=("$helper")
 done
 
-codesign --force --deep --sign "${SIGN_IDENTITY:--}" "$app" >/dev/null 2>&1
+framework="$app/Contents/Frameworks/Chromium Embedded Framework.framework"
+find "$framework" -type f \( -name "*.dylib" -o -name "*.so" \) -print0 | while IFS= read -r -d '' f; do sign "$f"; done
+sign "$framework"
+sign "$app/Contents/Frameworks/libenergy-$arch.dylib"
+for helper in "${helpers[@]}"; do sign --entitlements "$entitlements" "$helper"; done
+sign --entitlements "$entitlements" "$app"
+codesign --verify --strict --deep "$app"
 echo "$app"

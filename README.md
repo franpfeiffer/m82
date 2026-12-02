@@ -17,7 +17,8 @@ internal/shell           window and layout, tabs, command bar, shortcuts, hover 
 internal/search          address-bar text → URL or search query
 internal/store           settings, session, and history JSON in the profile dir
 ui/                      sidebar and command bar
-scripts/                 runtime download (checksum-verified, plus the libenergy FPU patch) and .app bundling
+scripts/                 runtime download, packaging, signing, manifests, icon
+.github/workflows/       tag-triggered release pipeline
 third_party/energy       energy v3.0.17 with a cgo fix (remove when fixed upstream)
 ```
 
@@ -28,6 +29,47 @@ make run      downloads the runtime once, builds, bundles, and launches
 make app      release build to bin/m82.app (real keychain; set SIGN_IDENTITY to sign)
 make test
 ```
+
+## Install
+
+```
+# macOS (Apple Silicon)
+brew tap franpfeiffer/m82 https://github.com/franpfeiffer/m82
+brew install --cask m82
+
+# Linux x86_64 (experimental)
+brew tap franpfeiffer/m82 https://github.com/franpfeiffer/m82
+brew install m82
+
+# Windows x64 (experimental)
+scoop bucket add m82 https://github.com/franpfeiffer/m82
+scoop install m82/m82
+```
+
+## Releasing
+
+Push a tag and `.github/workflows/release.yml` does the rest:
+
+```
+git tag v0.1.0 && git push origin v0.1.0
+```
+
+1. Builds macOS arm64 (signed and notarized when the secrets are set), Linux amd64, and Windows amd64. Linux and Windows are experimental, so they can fail without blocking a release.
+2. Publishes a GitHub Release with each archive and its `.sha256`.
+3. Renders `Casks/m82.rb`, `Formula/m82.rb`, and `bucket/m82.json` from `packaging/` with the new version and checksums, then commits them to the default branch. The repo is its own Homebrew tap and Scoop bucket.
+
+Repository secrets for macOS signing and notarization (optional; without them the build is ad-hoc signed and the cask shows a quarantine caveat):
+
+| Secret | Value |
+|---|---|
+| `MACOS_CERTIFICATE` | base64 of your Developer ID Application `.p12` (`base64 -i cert.p12 \| pbcopy`) |
+| `MACOS_CERTIFICATE_PASSWORD` | the `.p12` export password |
+| `MACOS_SIGN_IDENTITY` | `Developer ID Application: Your Name (TEAMID)` |
+| `APPLE_ID` | your Apple ID email |
+| `APPLE_TEAM_ID` | your 10-character team ID |
+| `APPLE_APP_PASSWORD` | an app-specific password from account.apple.com |
+
+To build a release archive locally: `make dist VERSION=0.1.0`.
 
 ## Shortcuts
 

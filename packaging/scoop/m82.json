@@ -1,22 +1,24 @@
 {
-    "version": "0.1.0",
-    "description": "Lightweight Chromium browser with vertical tabs",
-    "homepage": "https://github.com/OWNER/m82",
-    "license": "MIT",
+    "version": "{{VERSION}}",
+    "description": "Chromium browser with vertical tabs and a Zen-style UI",
+    "homepage": "https://github.com/{{REPO}}",
     "architecture": {
         "64bit": {
-            "url": "https://github.com/OWNER/m82/releases/download/v0.1.0/m82-0.1.0-windows-amd64.zip",
-            "hash": "REPLACE_WITH_SHA256"
+            "url": "https://github.com/{{REPO}}/releases/download/v{{VERSION}}/m82-{{VERSION}}-windows-amd64.zip",
+            "hash": "{{SHA256}}",
+            "extract_dir": "m82-{{VERSION}}-windows-amd64"
         }
     },
     "bin": "m82.exe",
     "shortcuts": [["m82.exe", "m82"]],
-    "persist": [],
-    "checkver": "github",
+    "checkver": {
+        "github": "https://github.com/{{REPO}}"
+    },
     "autoupdate": {
         "architecture": {
             "64bit": {
-                "url": "https://github.com/OWNER/m82/releases/download/v$version/m82-$version-windows-amd64.zip"
+                "url": "https://github.com/{{REPO}}/releases/download/v$version/m82-$version-windows-amd64.zip",
+                "extract_dir": "m82-$version-windows-amd64"
             }
         }
     }

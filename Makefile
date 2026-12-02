@@ -1,9 +1,9 @@
 BIN := bin/m82
 TAGS := CEF150
-export CGO_CFLAGS := -mmacosx-version-min=11.0
-export CGO_LDFLAGS := -mmacosx-version-min=11.0
+export CGO_CFLAGS := -mmacosx-version-min=12.0
+export CGO_LDFLAGS := -mmacosx-version-min=12.0
 
-.PHONY: build prod runtime icon app run test vet clean
+.PHONY: build prod runtime icon app dist run test vet clean
 
 build:
 	go build -tags $(TAGS) -ldflags "-X main.keychain=mock" -o $(BIN) .
@@ -12,7 +12,7 @@ prod:
 	go build -tags $(TAGS) -trimpath -ldflags "-s -w" -o $(BIN) .
 
 runtime:
-	./scripts/runtime-macos.sh
+	./scripts/runtime.sh darwin arm64
 
 icon:
 	./scripts/icon-macos.sh $(ICON)
@@ -30,5 +30,8 @@ test:
 vet:
 	go vet -tags $(TAGS) . ./internal/...
 
+dist:
+	./scripts/package.sh darwin arm64 $(or $(VERSION),0.0.0-dev)
+
 clean:
-	rm -rf bin
+	rm -rf bin dist
