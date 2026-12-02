@@ -36,8 +36,17 @@ case "$os" in
     out="$dist/$name.zip"
     rm -f "$out"
     ditto -c -k --keepParent bin/m82.app "$out"
-    if [[ -n "${SIGN_IDENTITY:-}" && -n "${APPLE_ID:-}" && -n "${APPLE_TEAM_ID:-}" && -n "${APPLE_APP_PASSWORD:-}" ]]; then
-      xcrun notarytool submit "$out" --apple-id "$APPLE_ID" --team-id "$APPLE_TEAM_ID" --password "$APPLE_APP_PASSWORD" --wait
+    notary=()
+    if [[ -n "${APPLE_API_KEY:-}" && -n "${APPLE_API_KEY_ID:-}" && -n "${APPLE_API_ISSUER:-}" ]]; then
+      key="$(mktemp -d)/AuthKey_$APPLE_API_KEY_ID.p8"
+      printf '%s\n' "$APPLE_API_KEY" > "$key"
+      trap 'rm -f "$key"' EXIT
+      notary=(--key "$key" --key-id "$APPLE_API_KEY_ID" --issuer "$APPLE_API_ISSUER")
+    elif [[ -n "${APPLE_ID:-}" && -n "${APPLE_TEAM_ID:-}" && -n "${APPLE_APP_PASSWORD:-}" ]]; then
+      notary=(--apple-id "$APPLE_ID" --team-id "$APPLE_TEAM_ID" --password "$APPLE_APP_PASSWORD")
+    fi
+    if [[ -n "${SIGN_IDENTITY:-}" && ${#notary[@]} -gt 0 ]]; then
+      xcrun notarytool submit "$out" "${notary[@]}" --wait
       xcrun stapler staple bin/m82.app
       rm -f "$out"
       ditto -c -k --keepParent bin/m82.app "$out"

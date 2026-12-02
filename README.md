@@ -65,9 +65,11 @@ Repository secrets for macOS signing and notarization (optional; without them th
 | `MACOS_CERTIFICATE` | base64 of your Developer ID Application `.p12` (`base64 -i cert.p12 \| pbcopy`) |
 | `MACOS_CERTIFICATE_PASSWORD` | the `.p12` export password |
 | `MACOS_SIGN_IDENTITY` | `Developer ID Application: Your Name (TEAMID)` |
-| `APPLE_ID` | your Apple ID email |
-| `APPLE_TEAM_ID` | your 10-character team ID |
-| `APPLE_APP_PASSWORD` | an app-specific password from account.apple.com |
+| `APPLE_API_KEY` | contents of the App Store Connect API key `AuthKey_XXXX.p8` |
+| `APPLE_API_KEY_ID` | the key ID (the `XXXX` in the filename) |
+| `APPLE_API_ISSUER` | the Issuer ID (App Store Connect → Users and Access → Integrations) |
+
+Instead of the API key, you can notarize with `APPLE_ID`, `APPLE_TEAM_ID`, and `APPLE_APP_PASSWORD` (an app-specific password from account.apple.com).
 
 To build a release archive locally: `make dist VERSION=0.1.0`.
 
