@@ -1,6 +1,6 @@
 cask "m82" do
-  version "0.1.2"
-  sha256 "70f04b266adbf39919620c5bdc45c3302bfbc66d630ce5aa974d5e42941b5199"
+  version "0.2.0"
+  sha256 "fbca8471daf8a959bd4b308ca6441db7ae104b540ab9e270499b0f2e3cbfc5f4"
 
   url "https://github.com/franpfeiffer/m82/releases/download/v#{version}/m82-#{version}-darwin-arm64.zip"
   name "m82"
