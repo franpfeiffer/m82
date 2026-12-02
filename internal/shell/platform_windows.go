@@ -1,0 +1,68 @@
+//go:build windows
+
+package shell
+
+import (
+	"syscall"
+	"unsafe"
+)
+
+var (
+	user32           = syscall.NewLazyDLL("user32.dll")
+	kernel32         = syscall.NewLazyDLL("kernel32.dll")
+	openClipboard    = user32.NewProc("OpenClipboard")
+	closeClipboard   = user32.NewProc("CloseClipboard")
+	emptyClipboard   = user32.NewProc("EmptyClipboard")
+	setClipboardData = user32.NewProc("SetClipboardData")
+	globalAlloc      = kernel32.NewProc("GlobalAlloc")
+	globalFree       = kernel32.NewProc("GlobalFree")
+	globalLock       = kernel32.NewProc("GlobalLock")
+	globalUnlock     = kernel32.NewProc("GlobalUnlock")
+	moveMemory       = kernel32.NewProc("RtlMoveMemory")
+)
+
+const (
+	cfUnicodeText = 13
+	gmemMoveable  = 0x0002
+)
+
+func cursor() (int32, int32, bool) {
+	return 0, 0, false
+}
+
+func systemDark() bool {
+	return true
+}
+
+func keyChild(width, height int32) bool {
+	return false
+}
+
+func keyMain() {}
+
+func setClipboard(text string) {
+	data, err := syscall.UTF16FromString(text)
+	if err != nil {
+		return
+	}
+	if r, _, _ := openClipboard.Call(0); r == 0 {
+		return
+	}
+	defer closeClipboard.Call()
+	emptyClipboard.Call()
+	size := uintptr(len(data) * 2)
+	h, _, _ := globalAlloc.Call(gmemMoveable, size)
+	if h == 0 {
+		return
+	}
+	p, _, _ := globalLock.Call(h)
+	if p == 0 {
+		globalFree.Call(h)
+		return
+	}
+	moveMemory.Call(p, uintptr(unsafe.Pointer(&data[0])), size)
+	globalUnlock.Call(h)
+	if r, _, _ := setClipboardData.Call(cfUnicodeText, h); r == 0 {
+		globalFree.Call(h)
+	}
+}

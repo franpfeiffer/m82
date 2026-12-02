@@ -16,18 +16,28 @@ type Settings struct {
 }
 
 type SavedTab struct {
-	URL    string `json:"url"`
-	Title  string `json:"title"`
-	Pinned bool   `json:"pinned"`
+	URL       string `json:"url"`
+	Title     string `json:"title"`
+	Pinned    bool   `json:"pinned"`
+	Workspace int    `json:"workspace,omitempty"`
+}
+
+type Workspace struct {
+	ID   int    `json:"id"`
+	Name string `json:"name"`
 }
 
 type Session struct {
-	Tabs   []SavedTab `json:"tabs"`
-	Active int        `json:"active"`
+	Tabs       []SavedTab  `json:"tabs"`
+	Active     int         `json:"active"`
+	Closed     []SavedTab  `json:"closed,omitempty"`
+	Workspaces []Workspace `json:"workspaces,omitempty"`
+	Workspace  int         `json:"workspace,omitempty"`
 }
 
 type Store struct {
-	Dir string
+	Dir          string
+	MockKeychain bool
 }
 
 func Open() (*Store, error) {

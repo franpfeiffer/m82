@@ -35,6 +35,8 @@ func main() {
 		os.Exit(1)
 	}
 
+	st.MockKeychain = keychain == "mock"
+
 	app := cef.Init()
 	if app == nil {
 		os.Exit(1)
@@ -52,7 +54,12 @@ func main() {
 	app.SetRootCache(st.Dir)
 	app.SetCache(st.CacheDir())
 	app.SetDisableBackgroundNetworking(true)
-	app.SetDisableFeatures("Translate,MediaRouter,OptimizationHints,AutofillServerCommunication,InterestFeedContentSuggestions")
+	disabled := "Translate,MediaRouter,OptimizationHints,AutofillServerCommunication,InterestFeedContentSuggestions"
+	if dir := os.Getenv("M82_LOAD_EXTENSION"); dir != "" {
+		disabled += ",DisableLoadExtensionCommandLineSwitch"
+		app.AddCustomCommandLine("load-extension", dir)
+	}
+	app.SetDisableFeatures(disabled)
 	app.AddCustomCommandLine("process-per-site", "")
 	if keychain == "mock" {
 		app.AddCustomCommandLine("use-mock-keychain", "")

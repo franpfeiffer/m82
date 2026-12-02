@@ -1,6 +1,7 @@
 package shell
 
 import (
+	"fmt"
 	"strings"
 
 	"github.com/energye/cef/cef"
@@ -17,7 +18,21 @@ const (
 	menuCopyImage
 	menuSearch
 	menuInspect
+	menuResetPermissions
+	menuPip
+	menuForgetPasswords
+	menuOpenVideo
+	menuCopyVideo
 )
+
+const pipScript = `(() => {
+	const hit = document.elementFromPoint(%d, %d);
+	const videos = [...document.querySelectorAll("video")];
+	const v = hit && hit.closest && hit.closest("video") || videos.find((x) => !x.paused) || videos[0];
+	if (!v) return;
+	if (document.pictureInPictureElement === v) document.exitPictureInPicture();
+	else v.requestPictureInPicture().catch(() => {});
+})()`
 
 func (s *Shell) contextMenu(c cef.IChromium_150) {
 	c.SetOnBeforeContextMenu(func(sender lcl.IObject, browser cef.ICefBrowser, frame cef.ICefFrame, params cef.ICefContextMenuParams, model cef.ICefMenuModel) {
@@ -33,6 +48,15 @@ func (s *Shell) contextMenu(c cef.IChromium_150) {
 		link := flags&cefTypes.CM_TYPEFLAG_LINK != 0 && params.GetLinkUrl() != ""
 		image := flags&cefTypes.CM_TYPEFLAG_MEDIA != 0 && params.GetMediaType() == cefTypes.CM_MEDIATYPE_IMAGE && params.GetSourceUrl() != ""
 		text := strings.TrimSpace(params.GetSelectionText())
+		video := flags&cefTypes.CM_TYPEFLAG_MEDIA != 0 && params.GetMediaType() == cefTypes.CM_MEDIATYPE_VIDEO
+		if video {
+			model.AddItem(menuPip, "Picture in Picture")
+			if src := params.GetSourceUrl(); strings.HasPrefix(src, "http") {
+				model.AddItem(menuOpenVideo, "Open Video in New Tab")
+				model.AddItem(menuCopyVideo, "Copy Video Address")
+			}
+			model.AddSeparator()
+		}
 		if link {
 			model.AddItem(menuOpenLink, "Open Link in New Tab")
 			model.AddItem(menuOpenLinkBackground, "Open Link in Background Tab")
@@ -49,7 +73,7 @@ func (s *Shell) contextMenu(c cef.IChromium_150) {
 			model.AddItem(menuSearch, "Search "+s.settings.Engine.Name()+" for “"+clip(text, 32)+"”")
 			model.AddSeparator()
 		}
-		if !link && !image && text == "" {
+		if !link && !image && !video && text == "" {
 			model.AddItem(cefTypes.MENU_ID_BACK, "Back")
 			model.SetEnabled(cefTypes.MENU_ID_BACK, browser.CanGoBack())
 			model.AddItem(cefTypes.MENU_ID_FORWARD, "Forward")
@@ -58,6 +82,13 @@ func (s *Shell) contextMenu(c cef.IChromium_150) {
 			model.AddSeparator()
 			model.AddItem(cefTypes.MENU_ID_PRINT, "Print…")
 			model.AddItem(cefTypes.MENU_ID_VIEW_SOURCE, "View Page Source")
+			site := siteOf(frame.GetUrl())
+			if len(s.perms.Kinds(site)) > 0 {
+				model.AddItem(menuResetPermissions, "Reset Permissions for "+displayHost(site))
+			}
+			if s.vault.Has(site) {
+				model.AddItem(menuForgetPasswords, "Forget Saved Passwords for "+displayHost(site))
+			}
 			model.AddSeparator()
 		}
 		model.AddItem(menuInspect, "Inspect")
@@ -83,9 +114,31 @@ func (s *Shell) contextMenu(c cef.IChromium_150) {
 		case menuSearch:
 			q := strings.TrimSpace(params.GetSelectionText())
 			run = func() { s.open(s.settings.Engine.Query(q), true) }
+		case menuPip:
+			code := fmt.Sprintf(pipScript, params.GetXCoord(), params.GetYCoord())
+			frame.ExecuteJavaScript(code, frame.GetUrl(), 0)
+			*result = true
+			return
+		case menuOpenVideo:
+			u := params.GetSourceUrl()
+			run = func() { s.open(u, true) }
+		case menuCopyVideo:
+			u := params.GetSourceUrl()
+			run = func() { setClipboard(u) }
+		case menuForgetPasswords:
+			site := siteOf(frame.GetUrl())
+			run = func() { _ = s.vault.Forget(site) }
+		case menuResetPermissions:
+			site := siteOf(frame.GetUrl())
+			run = func() { _ = s.perms.Reset(site) }
 		case menuInspect:
 			x, y := params.GetXCoord(), params.GetYCoord()
-			run = func() { c.ShowDevToolsWithPointWinControl(types.Point(x, y), nil) }
+			run = func() {
+				if t := s.tabOf(c); t != nil && t.devtools != nil {
+					s.inspect(t, true)
+				}
+				c.ShowDevToolsWithPointWinControl(types.Point(x, y), nil)
+			}
 		default:
 			return
 		}

@@ -11,17 +11,22 @@ import (
 )
 
 type message struct {
-	Op      string `json:"op"`
-	ID      int    `json:"id"`
-	Text    string `json:"text"`
-	URL     string `json:"url"`
-	Engine  string `json:"engine"`
-	From    int    `json:"from"`
-	To      int    `json:"to"`
-	Forward bool   `json:"forward"`
-	Seq     int    `json:"seq"`
-	Height  int32  `json:"height"`
-	Mode    string `json:"mode"`
+	Op       string `json:"op"`
+	ID       int    `json:"id"`
+	Text     string `json:"text"`
+	URL      string `json:"url"`
+	Engine   string `json:"engine"`
+	From     int    `json:"from"`
+	To       int    `json:"to"`
+	Forward  bool   `json:"forward"`
+	Seq      int    `json:"seq"`
+	Height   int32  `json:"height"`
+	Width    int32  `json:"width"`
+	Mode     string `json:"mode"`
+	Download uint32 `json:"download"`
+	Allow    bool   `json:"allow"`
+	User     string `json:"user"`
+	Pass     string `json:"pass"`
 }
 
 type uiView struct {

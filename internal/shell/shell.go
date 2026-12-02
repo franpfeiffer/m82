@@ -9,6 +9,7 @@ import (
 	"github.com/energye/lcl/lcl"
 
 	"m82/internal/store"
+	"m82/internal/vault"
 )
 
 const (
@@ -22,13 +23,20 @@ type Shell struct {
 	store    *store.Store
 	settings store.Settings
 	history  *store.History
-	ui       fs.FS
-	quit     func()
+	perms    *store.Permissions
+	marks    *store.Bookmarks
+	vault    *vault.Vault
+
+	captureJS string
+	fillJS    string
+	ui        fs.FS
+	quit      func()
 
 	owner   lcl.IComponent
 	win     cef.ICEFWindowComponent_150
 	column  cef.ICEFPanelComponent_150
 	content cef.ICEFPanelComponent_150
+	dev     cef.ICEFPanelComponent_150
 	spacer  cef.ICEFPanelComponent_150
 
 	chromeC cef.IChromium_150
@@ -46,19 +54,38 @@ type Shell struct {
 	paletteMode   string
 	paletteH      int32
 
-	tabs    []*Tab
-	active  *Tab
-	closed  []store.SavedTab
-	nextID  int
-	peeking bool
-	finding bool
-	dark    bool
-	closing bool
-	built   bool
+	tabs         []*Tab
+	spaces       []store.Workspace
+	space        int
+	lastActive   map[int]*Tab
+	shown        []*Tab
+	pair         [2]*Tab
+	previous     *Tab
+	downloads    []*download
+	prompts      []*prompt
+	saves        []*savePrompt
+	exts         []extension
+	extsSent     bool
+	ext          *extPopup
+	nextPrompt   int
+	cancels      map[uint32]bool
+	downloadsDue bool
+	active       *Tab
+	closed       []store.SavedTab
+	nextID       int
+	peeking      bool
+	finding      bool
+	dark         bool
+	undocking    int
+	closing      bool
+	built        bool
 }
 
 func New(st *store.Store, ui fs.FS, quit func()) *Shell {
-	return &Shell{store: st, settings: st.LoadSettings(), history: st.History(), ui: ui, quit: quit, paletteH: 64}
+	s := &Shell{store: st, settings: st.LoadSettings(), history: st.History(), perms: st.Permissions(), marks: st.Bookmarks(), vault: vault.Open(st.Dir, vault.SystemKey(st.Dir, st.MockKeychain)), ui: ui, quit: quit, paletteH: 64, cancels: map[uint32]bool{}, lastActive: map[int]*Tab{}}
+	s.captureJS, _ = readFile(ui, "ui/passwords.js")
+	s.fillJS, _ = readFile(ui, "ui/fill.js")
+	return s
 }
 
 func (s *Shell) Start() {
@@ -127,9 +154,21 @@ func (s *Shell) layout() {
 
 	s.content = cef.NewPanelComponent(s.owner)
 	s.content.CreatePanel()
-	s.content.SetToFillLayout()
+	s.content.SetToBoxLayout(cef.TCefBoxLayoutSettings{
+		Horizontal:          1,
+		CrossAxisAlignment:  cefTypes.CEF_AXIS_ALIGNMENT_STRETCH,
+		DefaultFlex:         1,
+		BetweenChildSpacing: gap,
+	})
 	s.content.SetBackgroundColor(bg)
 	s.column.AddChildView(s.content.AsView())
+
+	s.dev = cef.NewPanelComponent(s.owner)
+	s.dev.CreatePanel()
+	s.dev.SetToFillLayout()
+	s.dev.SetBackgroundColor(bg)
+	s.dev.SetVisible(false)
+	s.column.AddChildView(s.dev.AsView())
 
 	s.spacer = cef.NewPanelComponent(s.owner)
 	s.spacer.CreatePanel()
@@ -147,11 +186,14 @@ func (s *Shell) apply() {
 	if collapsed {
 		right = gap
 	}
-	s.column.SetToBoxLayout(cef.TCefBoxLayoutSettings{
-		CrossAxisAlignment: cefTypes.CEF_AXIS_ALIGNMENT_STRETCH,
-		DefaultFlex:        1,
-		InsideBorderInsets: cef.TCefInsets{Top: top(), Left: gap, Bottom: gap, Right: right},
+	box := s.column.SetToBoxLayout(cef.TCefBoxLayoutSettings{
+		CrossAxisAlignment:  cefTypes.CEF_AXIS_ALIGNMENT_STRETCH,
+		DefaultFlex:         1,
+		BetweenChildSpacing: gap,
+		InsideBorderInsets:  cef.TCefInsets{Top: top(), Left: gap, Bottom: gap, Right: right},
 	})
+	box.SetFlexForView(s.content.AsView(), 3)
+	box.SetFlexForView(s.dev.AsView(), 2)
 	s.spacer.SetVisible(!collapsed)
 	s.column.Layout()
 	s.win.Layout()
@@ -180,6 +222,7 @@ func (s *Shell) place() {
 	pw := max(min(int32(680), area-4*gap), 240)
 	s.paletteOV.SetBounds(cef.TCefRect{X: max((area-pw)/2, gap), Y: s.height / 6, Width: pw, Height: s.paletteH})
 	s.paletteOV.SetVisible(s.paletteOpen)
+	s.placeExtension()
 }
 
 func (s *Shell) background() cefTypes.TCefColor {
@@ -199,6 +242,7 @@ func (s *Shell) theme() {
 	s.win.SetBackgroundColor(bg)
 	s.column.SetBackgroundColor(bg)
 	s.content.SetBackgroundColor(bg)
+	s.dev.SetBackgroundColor(bg)
 	s.spacer.SetBackgroundColor(bg)
 }
 
@@ -242,7 +286,7 @@ func (s *Shell) hover() {
 	switch {
 	case !s.peeking && inY && x >= right-edge && x <= right+1:
 		s.peek(true)
-	case s.peeking && !s.finding && (!inY || x < right-s.settings.SidebarWidth-12 || x > right+40):
+	case s.peeking && !s.finding && !s.prompting() && (!inY || x < right-s.settings.SidebarWidth-12 || x > right+40):
 		s.peek(false)
 	}
 }
@@ -263,6 +307,7 @@ func (s *Shell) tick() {
 		case <-slow.C:
 			later(func() {
 				s.sweep()
+				s.refreshExtensions()
 				_ = s.history.Flush()
 			})
 		}
@@ -270,6 +315,11 @@ func (s *Shell) tick() {
 }
 
 func (s *Shell) canClose(sender lcl.IObject, w cef.ICefWindow, result *bool) {
+	if s.undocking > 0 {
+		s.undocking--
+		*result = false
+		return
+	}
 	if !s.closing {
 		s.closing = true
 		s.save()

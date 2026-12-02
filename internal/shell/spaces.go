@@ -1,0 +1,127 @@
+package shell
+
+import (
+	"strconv"
+	"strings"
+
+	"m82/internal/store"
+)
+
+func (s *Shell) spaceIndex(id int) int {
+	for i, w := range s.spaces {
+		if w.ID == id {
+			return i
+		}
+	}
+	return -1
+}
+
+func (s *Shell) inSpace(t *Tab) bool {
+	return t.Pinned || t.Space == s.space
+}
+
+func (s *Shell) visible() []*Tab {
+	var pinned, rest []*Tab
+	for _, t := range s.tabs {
+		switch {
+		case t.Pinned:
+			pinned = append(pinned, t)
+		case t.Space == s.space:
+			rest = append(rest, t)
+		}
+	}
+	return append(pinned, rest...)
+}
+
+func (s *Shell) switchSpace(id int) {
+	if s.spaceIndex(id) < 0 {
+		return
+	}
+	if id == s.space && s.active != nil {
+		return
+	}
+	s.space = id
+	if t := s.lastActive[id]; t != nil && s.index(t) >= 0 && s.inSpace(t) {
+		s.activate(t)
+		return
+	}
+	for _, t := range s.tabs {
+		if !t.Pinned && t.Space == id {
+			s.activate(t)
+			return
+		}
+	}
+	s.blank()
+}
+
+func (s *Shell) cycleSpace(delta int) {
+	if len(s.spaces) < 2 {
+		return
+	}
+	i := (s.spaceIndex(s.space) + delta + len(s.spaces)) % len(s.spaces)
+	s.switchSpace(s.spaces[i].ID)
+}
+
+func (s *Shell) newSpace() {
+	id := 0
+	for _, w := range s.spaces {
+		id = max(id, w.ID)
+	}
+	id++
+	s.spaces = append(s.spaces, store.Workspace{ID: id, Name: "Space " + strconv.Itoa(len(s.spaces)+1)})
+	s.switchSpace(id)
+}
+
+func (s *Shell) renameSpace(id int, name string) {
+	name = strings.TrimSpace(name)
+	i := s.spaceIndex(id)
+	if i < 0 || name == "" {
+		s.push()
+		return
+	}
+	if r := []rune(name); len(r) > 32 {
+		name = string(r[:32])
+	}
+	s.spaces[i].Name = name
+	s.changed()
+}
+
+func (s *Shell) deleteSpace(id int) {
+	i := s.spaceIndex(id)
+	if i < 0 || len(s.spaces) < 2 {
+		return
+	}
+	s.spaces = append(s.spaces[:i], s.spaces[i+1:]...)
+	heir := s.spaces[max(i-1, 0)].ID
+	for _, t := range s.tabs {
+		if t.Space == id {
+			t.Space = heir
+		}
+	}
+	delete(s.lastActive, id)
+	if s.space == id {
+		s.space = 0
+		s.switchSpace(heir)
+		return
+	}
+	s.changed()
+}
+
+func (s *Shell) togglePin(t *Tab) {
+	t.Pinned = !t.Pinned
+	if !t.Pinned {
+		t.Space = s.space
+	}
+	s.changed()
+}
+
+func (s *Shell) moveToSpace(t *Tab, id int) {
+	if s.spaceIndex(id) < 0 || t.Space == id && !t.Pinned {
+		return
+	}
+	if s.inPair(t) {
+		s.pair = [2]*Tab{}
+	}
+	t.Space, t.Pinned = id, false
+	s.activate(t)
+}

@@ -2,7 +2,9 @@ package shell
 
 import (
 	"io/fs"
+	"math"
 	"runtime"
+	"slices"
 
 	"github.com/energye/cef/cef"
 	cefTypes "github.com/energye/cef/cef/types"
@@ -11,22 +13,25 @@ import (
 )
 
 const (
-	vkTab      = 0x09
-	vkEscape   = 0x1B
-	vkLeft     = 0x25
-	vkRight    = 0x27
-	vkF5       = 0x74
-	vkF12      = 0x7B
-	vkNumpad0  = 0x60
-	vkNumpad1  = 0x61
-	vkNumpad9  = 0x69
-	vkAdd      = 0x6B
-	vkSubtract = 0x6D
-	vkComma    = 0xBC
-	vkPlus     = 0xBB
-	vkMinus    = 0xBD
-	vkOpen     = 0xDB
-	vkClose    = 0xDD
+	vkTab       = 0x09
+	vkEscape    = 0x1B
+	vkLeft      = 0x25
+	vkUp        = 0x26
+	vkRight     = 0x27
+	vkDown      = 0x28
+	vkF5        = 0x74
+	vkF12       = 0x7B
+	vkNumpad0   = 0x60
+	vkNumpad1   = 0x61
+	vkNumpad9   = 0x69
+	vkAdd       = 0x6B
+	vkSubtract  = 0x6D
+	vkComma     = 0xBC
+	vkPlus      = 0xBB
+	vkMinus     = 0xBD
+	vkOpen      = 0xDB
+	vkClose     = 0xDD
+	vkBackslash = 0xDC
 )
 
 const mac = runtime.GOOS == "darwin"
@@ -56,10 +61,23 @@ func (s *Shell) onPreKey(sender lcl.IObject, browser cef.ICefBrowser, e cef.TCef
 	if e.WindowsKeyCode == vkEscape && s.palette.owns(browser) {
 		return
 	}
+	if e.WindowsKeyCode == vkEscape && s.ownsExtension(browser) {
+		*result = true
+		later(func() {
+			s.closeExtension()
+			s.focusContent()
+		})
+		return
+	}
 	if !(m.mod && e.WindowsKeyCode == 'Q') && s.popup(browser) {
-		if m.mod && !m.shift && !m.alt && e.WindowsKeyCode == 'W' {
+		k := e.WindowsKeyCode
+		if m.mod && !m.shift && !m.alt && k == 'W' || m.mod && m.alt && k == 'I' || k == vkF12 && !m.mod {
 			*result = true
-			browser.GetHost().CloseBrowser(false)
+			if t := s.devtoolsOf(browser); t != nil {
+				later(func() { s.inspect(t, false) })
+			} else {
+				browser.GetHost().CloseBrowser(false)
+			}
 		}
 		return
 	}
@@ -125,6 +143,10 @@ func (s *Shell) shortcut(key int32, m keyMods) func() {
 		return func() { s.cycle(1) }
 	case m.alt && key == 'I':
 		return s.devtools
+	case m.alt && key == vkUp:
+		return func() { s.cycleSpace(-1) }
+	case m.alt && key == vkDown:
+		return func() { s.cycleSpace(1) }
 	case m.alt:
 		return nil
 	}
@@ -159,13 +181,27 @@ func (s *Shell) shortcut(key int32, m keyMods) func() {
 		return s.reload
 	case 'S':
 		return s.toggleSidebar
-	case 'D':
-		return func() {
-			if s.active != nil {
-				s.active.Pinned = !s.active.Pinned
-				s.changed()
+	case vkBackslash:
+		if m.shift {
+			return s.toggleSplit
+		}
+	case 'M':
+		if m.shift {
+			return func() {
+				if s.active != nil {
+					s.mute(s.active)
+				}
 			}
 		}
+	case 'D':
+		if m.shift {
+			return func() {
+				if s.active != nil {
+					s.togglePin(s.active)
+				}
+			}
+		}
+		return s.bookmark
 	case 'Y':
 		return func() { s.open("chrome://history", true) }
 	case 'J':
@@ -201,26 +237,31 @@ func (s *Shell) shortcut(key int32, m keyMods) func() {
 }
 
 func (s *Shell) cycle(delta int) {
-	if len(s.tabs) == 0 {
+	tabs := s.visible()
+	if len(tabs) == 0 {
 		return
 	}
-	i := s.index(s.active) + delta
+	i := slices.Index(tabs, s.active) + delta
+	if s.active == nil && delta < 0 {
+		i = len(tabs) - 1
+	}
 	if i < 0 {
-		i = len(s.tabs) - 1
-	} else if i >= len(s.tabs) {
+		i = len(tabs) - 1
+	} else if i >= len(tabs) {
 		i = 0
 	}
-	s.activate(s.tabs[i])
+	s.activate(tabs[i])
 }
 
 func (s *Shell) nth(n int) {
-	if len(s.tabs) == 0 {
+	tabs := s.visible()
+	if len(tabs) == 0 {
 		return
 	}
-	if n >= 8 || n >= len(s.tabs) {
-		n = len(s.tabs) - 1
+	if n >= 8 || n >= len(tabs) {
+		n = len(tabs) - 1
 	}
-	s.activate(s.tabs[n])
+	s.activate(tabs[n])
 }
 
 func (s *Shell) back() {
@@ -247,25 +288,63 @@ func (s *Shell) hardReload() {
 	}
 }
 
+var zoomSteps = []float64{25, 33, 50, 67, 75, 80, 90, 100, 110, 125, 150, 175, 200, 250, 300, 400, 500}
+
+func zoomPct(level float64) int {
+	return int(math.Round(100 * math.Pow(1.2, level)))
+}
+
+func nextZoom(pct, dir int) float64 {
+	next := 100.0
+	switch {
+	case dir > 0:
+		next = zoomSteps[len(zoomSteps)-1]
+		for _, z := range zoomSteps {
+			if z > float64(pct) {
+				next = z
+				break
+			}
+		}
+	case dir < 0:
+		next = zoomSteps[0]
+		for i := len(zoomSteps) - 1; i >= 0; i-- {
+			if zoomSteps[i] < float64(pct) {
+				next = zoomSteps[i]
+				break
+			}
+		}
+	}
+	return math.Log(next/100) / math.Log(1.2)
+}
+
 func (s *Shell) zoom(dir int) {
 	c := s.ready()
 	if c == nil {
 		return
 	}
-	switch {
-	case dir > 0:
-		c.IncZoomStep()
-	case dir < 0:
-		c.DecZoomStep()
-	default:
-		c.ResetZoomStep()
-	}
+	host := c.Browser().GetHost()
+	host.SetZoomLevel(nextZoom(zoomPct(host.GetZoomLevel()), dir))
+	later(s.push)
 }
 
 func (s *Shell) devtools() {
-	if c := s.ready(); c != nil {
-		c.ShowDevToolsWithPointWinControl(types.Point(0, 0), nil)
+	c := s.ready()
+	if c == nil {
+		return
 	}
+	if s.active.devtools != nil {
+		s.inspect(s.active, !s.active.inspect)
+		return
+	}
+	c.ShowDevToolsWithPointWinControl(types.Point(0, 0), nil)
+}
+
+func (s *Shell) bookmark() {
+	if s.active == nil {
+		return
+	}
+	_, _ = s.marks.Toggle(s.active.URL, s.active.Title)
+	s.push()
 }
 
 func (s *Shell) reopen() {

@@ -4,7 +4,8 @@ const q = document.getElementById("q");
 const list = document.getElementById("list");
 const searchIcon = '<svg viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3"/></svg>';
 const globeIcon = '<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.5"/><path d="M2.5 8h11M8 2.5c1.6 1.8 1.6 9.2 0 11M8 2.5c-1.6 1.8-1.6 9.2 0 11"/></svg>';
-const kinds = { tab: "Switch to tab", history: "History", page: "Chromium", search: "", url: "" };
+const starIcon = '<svg viewBox="0 0 16 16"><path d="m8 2 1.8 3.8 4.2.5-3.1 2.9.8 4.1L8 11.3l-3.7 2 .8-4.1L2 6.3l4.2-.5z"/></svg>';
+const kinds = { tab: "Switch to tab", history: "History", bookmark: "Bookmark", page: "Chromium", search: "", url: "" };
 
 let seq = 0;
 let base = [];
@@ -34,7 +35,7 @@ function render() {
   list.replaceChildren(...items.map((it, i) => {
     const li = document.createElement("li");
     li.setAttribute("aria-selected", String(i === selected));
-    const glyph = it.kind === "search" ? searchIcon : globeIcon;
+    const glyph = it.kind === "search" ? searchIcon : it.kind === "bookmark" ? starIcon : globeIcon;
     const main = it.primary && it.kind === "search" ? `Search “${it.title}”` : it.title || it.url;
     const sub = it.primary || it.kind === "search" ? "" : it.url;
     li.innerHTML = `${glyph}<span class="text"><span class="main"></span><span class="sub"></span></span><span class="kind"></span>`;
@@ -109,7 +110,7 @@ document.getElementById("f").onsubmit = (e) => {
   if (!window.ipc) return setTimeout(boot, 16);
   document.addEventListener("mousemove", (e) => { if (pointer.x < 0) pointer = { x: e.screenX, y: e.screenY }; }, true);
   window.ipc.on("open", (o) => {
-    base = [];
+    base = (o && o.items) || [];
     suggestions = [];
     selected = 0;
     inline = false;

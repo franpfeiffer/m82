@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
@@ -33,22 +34,25 @@ var pages = []item{
 	{Kind: "page", Title: "Downloads", URL: "chrome://downloads"},
 	{Kind: "page", Title: "History", URL: "chrome://history"},
 	{Kind: "page", Title: "Passwords", URL: "chrome://password-manager"},
-	{Kind: "page", Title: "Bookmarks", URL: "chrome://bookmarks"},
 	{Kind: "page", Title: "Flags", URL: "chrome://flags"},
 }
 
 var client = &http.Client{Timeout: 1500 * time.Millisecond}
 
 func (s *Shell) openPalette(mode string) {
+	s.closeExtension()
 	s.paletteMode = mode
 	s.paletteOpen = true
 	s.peeking = false
 	s.place()
 	text := ""
+	var items []item
 	if mode == "url" && s.active != nil {
 		text = s.active.URL
+	} else {
+		items = s.bookmarkItems("", 8)
 	}
-	s.palette.emit("open", map[string]string{"mode": mode, "text": text})
+	s.palette.emit("open", map[string]any{"mode": mode, "text": text, "items": items})
 	later(func() {
 		later(func() {
 			size := s.paletteOV.GetSize()
@@ -65,7 +69,7 @@ func (s *Shell) closePalette(refocus bool) {
 	s.paletteOpen = false
 	s.place()
 	keyMain()
-	if refocus && len(s.tabs) == 0 {
+	if refocus && s.active == nil {
 		s.open(s.settings.Engine.Home(), true)
 		return
 	}
@@ -107,13 +111,20 @@ func (s *Shell) onPalette(m message) {
 func (s *Shell) query(seq int, text string) {
 	q := strings.ToLower(strings.TrimSpace(text))
 	var items []item
-	if q != "" {
+	if q == "" {
+		items = s.bookmarkItems("", 8)
+	} else {
 		for _, t := range s.tabs {
 			if len(items) >= 4 {
 				break
 			}
 			if strings.Contains(strings.ToLower(t.Title), q) || strings.Contains(strings.ToLower(t.URL), q) {
 				items = append(items, item{Kind: "tab", Title: t.Title, URL: t.URL, ID: t.ID})
+			}
+		}
+		for _, b := range s.bookmarkItems(q, 4) {
+			if !slices.ContainsFunc(items, func(it item) bool { return it.URL == b.URL }) {
+				items = append(items, b)
 			}
 		}
 		for _, p := range pages {
@@ -146,6 +157,18 @@ func (s *Shell) query(seq int, text string) {
 			s.palette.emit("suggestions", results{Seq: seq, Items: out})
 		})
 	}()
+}
+
+func (s *Shell) bookmarkItems(q string, n int) []item {
+	var out []item
+	for _, b := range s.marks.Search(q, n) {
+		title := b.Title
+		if title == "" {
+			title = b.URL
+		}
+		out = append(out, item{Kind: "bookmark", Title: title, URL: b.URL})
+	}
+	return out
 }
 
 func suggest(e search.Engine, q string) []string {
@@ -186,6 +209,17 @@ func (s *Shell) onSidebar(m message) {
 	switch m.Op {
 	case "ready":
 		s.push()
+		s.emitDownloads()
+		s.extsSent = false
+		s.refreshExtensions()
+	case "extension":
+		s.openExtension(m.Text)
+	case "download":
+		s.onDownload(m.Mode, m.Download)
+	case "permission":
+		s.answerPrompt(m.ID, m.Allow)
+	case "savePassword":
+		s.answerSave(m.ID, m.Mode)
 	case "palette":
 		s.openPalette(m.Mode)
 	case "select":
@@ -198,8 +232,11 @@ func (s *Shell) onSidebar(m message) {
 		}
 	case "pin":
 		if t := s.find(m.ID); t != nil {
-			t.Pinned = !t.Pinned
-			s.changed()
+			s.togglePin(t)
+		}
+	case "mute":
+		if t := s.find(m.ID); t != nil {
+			s.mute(t)
 		}
 	case "move":
 		s.move(m.From, m.To)
@@ -209,11 +246,37 @@ func (s *Shell) onSidebar(m message) {
 		s.forward()
 	case "reload":
 		s.reload()
+	case "zoomReset":
+		s.zoom(0)
 	case "engine":
 		if e := search.Engine(m.Engine); e.Valid() {
 			s.settings.Engine = e
 			_ = s.store.SaveSettings(s.settings)
 			s.push()
+		}
+	case "bookmark":
+		s.bookmark()
+	case "space":
+		s.switchSpace(m.ID)
+	case "newSpace":
+		s.newSpace()
+	case "renameSpace":
+		s.renameSpace(m.ID, m.Text)
+	case "deleteSpace":
+		s.deleteSpace(m.ID)
+	case "split":
+		if t := s.find(m.ID); t != nil {
+			s.splitWith(t)
+		}
+	case "unsplit":
+		s.unsplit()
+	case "duplicate":
+		if t := s.find(m.ID); t != nil {
+			s.open(t.URL, true)
+		}
+	case "moveSpace":
+		if t := s.find(m.ID); t != nil {
+			s.moveToSpace(t, m.To)
 		}
 	case "toggleSidebar":
 		s.toggleSidebar()
@@ -227,7 +290,7 @@ func (s *Shell) onSidebar(m message) {
 		s.focusContent()
 	}
 	switch m.Op {
-	case "ready", "palette", "find", "findStop", "content":
+	case "ready", "palette", "find", "findStop", "content", "download", "extension":
 	default:
 		s.settle()
 	}

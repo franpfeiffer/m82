@@ -38,6 +38,8 @@ plist() {
   <key>NSSupportsAutomaticGraphicsSwitching</key><true/>
   <key>NSCameraUsageDescription</key><string>Websites you visit may ask to use your camera.</string>
   <key>NSMicrophoneUsageDescription</key><string>Websites you visit may ask to use your microphone.</string>
+  <key>NSLocationUsageDescription</key><string>Websites you visit may ask for your location.</string>
+  <key>NSLocationWhenInUseUsageDescription</key><string>Websites you visit may ask for your location.</string>
   <key>LSMinimumSystemVersion</key><string>12.0</string>
   <key>LSUIElement</key><$agent/>
 </dict>

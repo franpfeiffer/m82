@@ -2,6 +2,7 @@ package shell
 
 import (
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
@@ -20,9 +21,17 @@ type Tab struct {
 	Pinned  bool
 	Loading bool
 	Chrome  bool
+	Audible bool
+	Muted   bool
+	Space   int
+
+	loginUser string
 
 	chromium cef.IChromium_150
 	view     cef.ICEFBrowserViewComponent_150
+	devtools cef.ICEFPanelComponent_150
+	devID    int32
+	inspect  bool
 	seen     time.Time
 }
 
@@ -35,22 +44,47 @@ type tabState struct {
 	Loading bool   `json:"loading"`
 	Asleep  bool   `json:"asleep"`
 	Chrome  bool   `json:"chrome"`
+	Audible bool   `json:"audible"`
+	Muted   bool   `json:"muted"`
+	Space   int    `json:"space"`
+	Split   bool   `json:"split"`
 }
 
 type state struct {
-	Tabs       []tabState `json:"tabs"`
-	Active     int        `json:"active"`
-	Engine     string     `json:"engine"`
-	CanBack    bool       `json:"canBack"`
-	CanForward bool       `json:"canForward"`
-	Collapsed  bool       `json:"collapsed"`
-	Peeking    bool       `json:"peeking"`
+	Tabs       []tabState        `json:"tabs"`
+	Active     int               `json:"active"`
+	Engine     string            `json:"engine"`
+	CanBack    bool              `json:"canBack"`
+	CanForward bool              `json:"canForward"`
+	Zoom       int               `json:"zoom"`
+	Bookmarked bool              `json:"bookmarked"`
+	Prompt     *promptState      `json:"prompt,omitempty"`
+	Save       *savePrompt       `json:"save,omitempty"`
+	Spaces     []store.Workspace `json:"spaces"`
+	Space      int               `json:"space"`
+	Collapsed  bool              `json:"collapsed"`
+	Peeking    bool              `json:"peeking"`
 }
 
 func (s *Shell) restore() {
 	sess := s.store.LoadSession()
+	s.closed = sess.Closed
+	s.spaces = sess.Workspaces
+	if len(s.spaces) == 0 {
+		s.spaces = []store.Workspace{{ID: 1, Name: "Home"}}
+	}
+	s.space = s.spaces[0].ID
+	if s.spaceIndex(sess.Workspace) >= 0 {
+		s.space = sess.Workspace
+	}
 	for _, st := range sess.Tabs {
-		s.tabs = append(s.tabs, s.newTab(st.URL, st.Title, st.Pinned))
+		t := s.newTab(st.URL, st.Title, st.Pinned)
+		if s.spaceIndex(st.Workspace) >= 0 {
+			t.Space = st.Workspace
+		} else {
+			t.Space = s.spaces[0].ID
+		}
+		s.tabs = append(s.tabs, t)
 	}
 	if len(s.tabs) == 0 {
 		s.open(s.settings.Engine.Home(), true)
@@ -61,7 +95,7 @@ func (s *Shell) restore() {
 
 func (s *Shell) newTab(url, title string, pinned bool) *Tab {
 	s.nextID++
-	return &Tab{ID: s.nextID, URL: url, Title: title, Pinned: pinned, Chrome: chromePage(url) && s.chromeTab() == nil}
+	return &Tab{ID: s.nextID, URL: url, Title: title, Pinned: pinned, Space: s.space, Chrome: chromePage(url) && s.chromeTab() == nil}
 }
 
 func chromePage(raw string) bool {
@@ -111,18 +145,37 @@ func (s *Shell) open(url string, focus bool) *Tab {
 }
 
 func (s *Shell) activate(t *Tab) {
-	if s.active != nil && s.active != t && s.active.view != nil {
-		s.active.view.SetVisible(false)
-		s.active.seen = time.Now()
+	show := []*Tab{t}
+	if s.inPair(t) {
+		show = []*Tab{s.pair[0], s.pair[1]}
 	}
+	s.hide(show)
+	if s.active != nil && s.active != t {
+		s.previous = s.active
+	}
+	if !t.Pinned {
+		s.space = t.Space
+	}
+	s.lastActive[s.space] = t
 	s.active = t
-	t.seen = time.Now()
-	if t.view == nil {
-		s.wake(t, true)
-	} else {
-		t.view.SetVisible(true)
+	for _, x := range show {
+		x.seen = time.Now()
+		if x.view == nil {
+			s.wake(x, true)
+		} else {
+			x.view.SetVisible(true)
+		}
 	}
+	if len(show) == 2 {
+		s.content.ReorderChildView(show[0].view.BrowserView(), 0)
+		s.content.ReorderChildView(show[1].view.BrowserView(), 1)
+	}
+	s.shown = show
 	s.content.Layout()
+	s.docked()
+	if s.prompting() {
+		s.revealPrompt()
+	}
 	s.focusContent()
 	s.win.SetTitle(t.Title)
 	s.changed()
@@ -148,18 +201,52 @@ func (s *Shell) newView(url string, chrome bool) (cef.IChromium_150, cef.ICEFBro
 			*r = cefTypes.CEF_RUNTIME_STYLE_ALLOY
 		}
 	})
+	v.SetOnGetPreferredSize(func(sender lcl.IObject, view cef.ICefView, r *cef.TCefSize) {
+		*r = cef.TCefSize{Width: 1, Height: 1}
+	})
 	v.SetOnGetChromeToolbarType(func(sender lcl.IObject, bv cef.ICefBrowserView, r *cef.TCefChromeToolbarType) {
 		*r = cefTypes.CEF_CTT_NONE
 	})
+	v.SetOnPopupBrowserViewCreated(func(sender lcl.IObject, bv, popup cef.ICefBrowserView, devtools bool, result *bool) {
+		t := s.tabOf(c)
+		if !devtools || t == nil {
+			return
+		}
+		*result = true
+		if t.devtools == nil {
+			t.devtools = cef.NewPanelComponent(s.owner)
+			t.devtools.CreatePanel()
+			t.devtools.SetToFillLayout()
+			s.dev.AddChildView(t.devtools.AsView())
+		}
+		t.devtools.AddChildView(popup)
+		if b := popup.GetBrowser(); b != nil {
+			t.devID = b.GetIdentifier()
+		}
+		t.inspect = true
+		s.docked()
+	})
 
 	c.SetOnPreKeyEvent(s.onPreKey)
+	c.SetOnGotFocus(func(sender lcl.IObject, browser cef.ICefBrowser) {
+		if owns(c, browser) {
+			later(func() {
+				s.closeExtension()
+				s.focused(c)
+			})
+		}
+	})
 	s.contextMenu(c)
+	s.trackDownloads(c)
+	s.handlePermissions(c)
+	s.handlePasswords(c)
 	c.SetOnAddressChange(func(sender lcl.IObject, browser cef.ICefBrowser, frame cef.ICefFrame, url string) {
 		if !frame.IsMain() || !owns(c, browser) {
 			return
 		}
 		later(func() {
 			if t := s.tabOf(c); t != nil && url != "about:blank" {
+				s.dropTabPrompts(t, siteOf(url))
 				t.URL = url
 				s.changed()
 			}
@@ -176,6 +263,7 @@ func (s *Shell) newView(url string, chrome bool) (cef.IChromium_150, cef.ICEFBro
 			}
 			t.Title = title
 			s.history.Title(t.URL, title)
+			s.marks.Title(t.URL, title)
 			if t == s.active {
 				s.win.SetTitle(title)
 			}
@@ -232,6 +320,26 @@ func (s *Shell) newView(url string, chrome bool) (cef.IChromium_150, cef.ICEFBro
 			}
 		})
 	})
+	c.SetOnGetAudioParameters(func(sender lcl.IObject, browser cef.ICefBrowser, params *cef.TCefAudioParameters, result *bool) {
+		*result = true
+	})
+	audible := func(browser cef.ICefBrowser, on bool) {
+		if !owns(c, browser) {
+			return
+		}
+		later(func() {
+			if t := s.tabOf(c); t != nil && t.Audible != on && !t.Chrome {
+				t.Audible = on
+				s.push()
+			}
+		})
+	}
+	c.SetOnAudioStreamStarted(func(sender lcl.IObject, browser cef.ICefBrowser, params cef.TCefAudioParameters, channels int32) {
+		audible(browser, true)
+	})
+	c.SetOnAudioStreamStopped(func(sender lcl.IObject, browser cef.ICefBrowser) {
+		audible(browser, false)
+	})
 	c.SetOnClose(func(sender lcl.IObject, browser cef.ICefBrowser, action *cefTypes.TCefCloseBrowserAction) {
 		if chrome || s.closing || !owns(c, browser) {
 			*action = cefTypes.CbaClose
@@ -253,6 +361,9 @@ func (s *Shell) wake(t *Tab, visible bool) {
 		t.chromium.LoadURLWithStrFrame(t.URL, t.chromium.Browser().GetMainFrame())
 	} else {
 		t.chromium, t.view = s.newView(t.URL, false)
+		if t.Muted {
+			t.chromium.SetAudioMuted(true)
+		}
 	}
 	t.view.SetVisible(visible)
 }
@@ -262,10 +373,21 @@ func (s *Shell) drop(t *Tab) {
 	if c == nil {
 		return
 	}
+	s.dropTabPrompts(t, "")
+	s.dropSaves(t)
 	if t.view != nil {
 		t.view.SetVisible(false)
 	}
-	t.chromium, t.view, t.Loading = nil, nil, false
+	if t.devtools != nil {
+		panel := t.devtools
+		t.devtools, t.devID, t.inspect = nil, 0, false
+		panel.SetVisible(false)
+		s.docked()
+		s.undocking++
+		c.CloseDevTools()
+	}
+	t.chromium, t.view, t.Loading, t.Audible = nil, nil, false, false
+	s.shown = slices.DeleteFunc(s.shown, func(x *Tab) bool { return x == t })
 	if t.Chrome {
 		c.LoadURLWithStrFrame("about:blank", c.Browser().GetMainFrame())
 		return
@@ -278,6 +400,17 @@ func (s *Shell) close(t *Tab) {
 	if i < 0 {
 		return
 	}
+	var partner *Tab
+	if s.inPair(t) {
+		partner = s.pair[0]
+		if partner == t {
+			partner = s.pair[1]
+		}
+		s.pair = [2]*Tab{}
+	}
+	if s.previous == t {
+		s.previous = nil
+	}
 	s.drop(t)
 	s.closed = append(s.closed, store.SavedTab{URL: t.URL, Title: t.Title, Pinned: t.Pinned})
 	if len(s.closed) > maxClosed {
@@ -289,16 +422,39 @@ func (s *Shell) close(t *Tab) {
 		return
 	}
 	s.active = nil
-	if len(s.tabs) == 0 {
-		s.win.SetTitle("m82")
-		s.changed()
-		s.openPalette("new")
+	if partner != nil {
+		s.activate(partner)
 		return
 	}
-	if i >= len(s.tabs) {
-		i = len(s.tabs) - 1
+	if next := s.neighbor(i); next != nil {
+		s.activate(next)
+		return
 	}
-	s.activate(s.tabs[i])
+	s.blank()
+}
+
+func (s *Shell) neighbor(i int) *Tab {
+	for j := i; j < len(s.tabs); j++ {
+		if s.inSpace(s.tabs[j]) {
+			return s.tabs[j]
+		}
+	}
+	for j := min(i, len(s.tabs)) - 1; j >= 0; j-- {
+		if s.inSpace(s.tabs[j]) {
+			return s.tabs[j]
+		}
+	}
+	return nil
+}
+
+func (s *Shell) blank() {
+	s.hide(nil)
+	s.shown = nil
+	s.active = nil
+	s.docked()
+	s.win.SetTitle("m82")
+	s.changed()
+	s.openPalette("new")
 }
 
 func (s *Shell) navigate(url string) {
@@ -334,7 +490,7 @@ func (s *Shell) sweep() {
 	limit := time.Duration(s.settings.UnloadMinutes) * time.Minute
 	dirty := false
 	for _, t := range s.tabs {
-		if t != s.active && t.chromium != nil && time.Since(t.seen) > limit {
+		if t != s.active && !slices.Contains(s.shown, t) && t.chromium != nil && time.Since(t.seen) > limit {
 			s.drop(t)
 			dirty = true
 		}
@@ -369,8 +525,46 @@ func (s *Shell) ready() cef.IChromium_150 {
 	return s.active.chromium
 }
 
+func (s *Shell) mute(t *Tab) {
+	t.Muted = !t.Muted
+	if t.chromium != nil && !t.Chrome {
+		t.chromium.SetAudioMuted(t.Muted)
+	}
+	s.push()
+}
+
+func (s *Shell) inspect(t *Tab, on bool) {
+	t.inspect = on
+	s.docked()
+	if !on {
+		s.focusContent()
+	}
+}
+
+func (s *Shell) devtoolsOf(browser cef.ICefBrowser) *Tab {
+	for _, t := range s.tabs {
+		if t.devtools != nil && browser != nil && t.devID != 0 && t.devID == browser.GetIdentifier() {
+			return t
+		}
+	}
+	return nil
+}
+
+func (s *Shell) docked() {
+	open := false
+	for _, t := range s.tabs {
+		if t.devtools != nil {
+			show := t == s.active && t.inspect
+			t.devtools.SetVisible(show)
+			open = open || show
+		}
+	}
+	s.dev.SetVisible(open)
+	s.column.Layout()
+}
+
 func (s *Shell) popup(browser cef.ICefBrowser) bool {
-	if s.side.owns(browser) || s.palette.owns(browser) || owns(s.chromeC, browser) {
+	if s.side.owns(browser) || s.palette.owns(browser) || owns(s.chromeC, browser) || s.ownsExtension(browser) {
 		return false
 	}
 	for _, t := range s.tabs {
@@ -400,9 +594,9 @@ func (s *Shell) changed() {
 }
 
 func (s *Shell) save() {
-	sess := store.Session{Tabs: make([]store.SavedTab, len(s.tabs))}
+	sess := store.Session{Tabs: make([]store.SavedTab, len(s.tabs)), Closed: s.closed, Workspaces: s.spaces, Workspace: s.space}
 	for i, t := range s.tabs {
-		sess.Tabs[i] = store.SavedTab{URL: t.URL, Title: t.Title, Pinned: t.Pinned}
+		sess.Tabs[i] = store.SavedTab{URL: t.URL, Title: t.Title, Pinned: t.Pinned, Workspace: t.Space}
 		if t == s.active {
 			sess.Active = i
 		}
@@ -419,16 +613,26 @@ func (s *Shell) push() {
 		Engine:    string(s.settings.Engine),
 		Collapsed: s.settings.SidebarCollapsed,
 		Peeking:   s.peeking,
+		Prompt:    s.currentPrompt(),
+		Save:      s.currentSave(),
+		Spaces:    s.spaces,
+		Space:     s.space,
 	}
 	for i, t := range s.tabs {
-		st.Tabs[i] = tabState{ID: t.ID, URL: t.URL, Title: t.Title, Icon: t.Icon, Pinned: t.Pinned, Loading: t.Loading, Asleep: t.chromium == nil, Chrome: t.Chrome}
+		st.Tabs[i] = tabState{ID: t.ID, URL: t.URL, Title: t.Title, Icon: t.Icon, Pinned: t.Pinned, Loading: t.Loading, Asleep: t.chromium == nil, Chrome: t.Chrome, Audible: t.Audible, Muted: t.Muted, Space: t.Space, Split: s.inPair(t)}
 	}
 	if c := s.ready(); c != nil {
 		st.Active = s.active.ID
 		st.CanBack = c.CanGoBack()
 		st.CanForward = c.CanGoForward()
+		if b := c.Browser(); b != nil && b.IsValid() {
+			st.Zoom = zoomPct(b.GetHost().GetZoomLevel())
+		}
 	} else if s.active != nil {
 		st.Active = s.active.ID
+	}
+	if s.active != nil {
+		st.Bookmarked = s.marks.Has(s.active.URL)
 	}
 	s.side.emit("state", st)
 }
