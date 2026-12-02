@@ -35,10 +35,12 @@ make test
 ```
 # macOS (Apple Silicon)
 brew tap franpfeiffer/m82 https://github.com/franpfeiffer/m82
+brew trust franpfeiffer/m82
 brew install --cask m82
 
 # Linux x86_64 (experimental)
 brew tap franpfeiffer/m82 https://github.com/franpfeiffer/m82
+brew trust franpfeiffer/m82
 brew install m82
 
 # Windows x64 (experimental)
