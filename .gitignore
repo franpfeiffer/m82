@@ -2,3 +2,4 @@ bin/
 *.app
 dist/
 runtime/
+.DS_Store
