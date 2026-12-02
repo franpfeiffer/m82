@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>m82</title>
+<!--style-->
+<style>
+body { display: flex; flex-direction: column; gap: 8px; padding: 0 8px 8px 6px; }
+
+header {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 38px;
+  flex: none;
+  -webkit-app-region: drag;
+}
+
+header button, footer button {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  color: var(--muted);
+  -webkit-app-region: no-drag;
+}
+
+header button:hover:not(:disabled), footer button:hover { background: var(--hover); color: var(--fg); }
+header button:disabled { opacity: .35; }
+#collapse[aria-pressed="true"] { color: var(--accent); }
+.grow { flex: 1; }
+
+#address {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 34px;
+  padding: 0 12px;
+  border-radius: var(--radius);
+  background: var(--hover);
+  color: var(--muted);
+  text-align: left;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+#address:hover { background: var(--active); color: var(--fg); }
+#address span { overflow: hidden; text-overflow: ellipsis; }
+#address svg { flex: none; width: 13px; height: 13px; }
+
+#findbar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 34px;
+  padding: 0 4px 0 12px;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+  background: var(--active);
+}
+
+#findbar[hidden] { display: none; }
+
+#find {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  user-select: text;
+}
+
+#count { color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; padding: 0 4px; }
+
+#findbar button { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 6px; color: var(--muted); }
+#findbar button:hover { background: var(--hover); color: var(--fg); }
+#findbar svg { width: 14px; height: 14px; }
+
+#pinned { display: grid; grid-template-columns: repeat(auto-fill, minmax(52px, 1fr)); gap: 6px; }
+#pinned:empty { display: none; }
+#pinned .tab { justify-content: center; height: 44px; padding: 0; background: var(--hover); }
+#pinned .tab .title, #pinned .tab .close { display: none; }
+
+#new {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 34px;
+  padding: 0 10px;
+  border-radius: var(--radius);
+  color: var(--muted);
+}
+
+#new:hover { background: var(--hover); color: var(--fg); }
+
+#tabs { list-style: none; flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; scrollbar-width: none; }
+#tabs::-webkit-scrollbar { display: none; }
+
+.tab {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 36px;
+  padding: 0 6px 0 10px;
+  border-radius: var(--radius);
+  transition: background .12s;
+}
+
+.tab:hover { background: var(--hover); }
+.tab.active { background: var(--surface); box-shadow: var(--shadow); }
+.tab.asleep .icon, .tab.asleep .title { opacity: .5; }
+.tab.drop::before { content: ""; position: absolute; left: 8px; right: 8px; top: -2px; height: 2px; border-radius: 1px; background: var(--accent); }
+.tab.loading .icon { background: none; border: 2px solid var(--active); border-top-color: var(--accent); border-radius: 50%; animation: spin .7s linear infinite; }
+.tab.loading .icon > * { display: none; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.title { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+
+.close { display: none; place-items: center; width: 22px; height: 22px; border-radius: 6px; color: var(--muted); }
+.tab:hover .close { display: grid; }
+.close:hover { background: var(--active); color: var(--fg); }
+.close svg { width: 12px; height: 12px; }
+
+footer { display: flex; align-items: center; gap: 2px; flex: none; }
+
+#engines { display: flex; padding: 2px; border-radius: 8px; background: var(--hover); }
+#engines button { width: 24px; height: 22px; border-radius: 6px; font-weight: 600; font-size: 11px; color: var(--muted); }
+#engines button[aria-checked="true"] { background: var(--surface); color: var(--fg); box-shadow: var(--shadow); }
+</style>
+</head>
+<body>
+<header>
+  <button id="back" title="Back (⌘[)"><svg viewBox="0 0 16 16"><path d="M10 3 5 8l5 5"/></svg></button>
+  <button id="forward" title="Forward (⌘])"><svg viewBox="0 0 16 16"><path d="m6 3 5 5-5 5"/></svg></button>
+  <button id="reload" title="Reload (⌘R)"><svg viewBox="0 0 16 16"><path d="M13 8a5 5 0 1 1-1.5-3.6M13 2.5V5h-2.5"/></svg></button>
+  <span class="grow"></span>
+  <button id="collapse" title="Toggle sidebar (⌘S)"><svg viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="10" rx="2"/><path d="M10 3v10"/></svg></button>
+</header>
+<button id="address" title="Search or enter address (⌘L)"><svg viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3"/></svg><span id="host">Search or enter address</span></button>
+<form id="findbar" autocomplete="off" hidden>
+  <input id="find" spellcheck="false" placeholder="Find in page">
+  <span id="count"></span>
+  <button type="button" id="findPrev" title="Previous (⌘⇧G)"><svg viewBox="0 0 16 16"><path d="m4 10 4-4 4 4"/></svg></button>
+  <button type="button" id="findNext" title="Next (⌘G)"><svg viewBox="0 0 16 16"><path d="m4 6 4 4 4-4"/></svg></button>
+  <button type="button" id="findClose" title="Close"><svg viewBox="0 0 16 16"><path d="m4 4 8 8M12 4l-8 8"/></svg></button>
+</form>
+<section id="pinned"></section>
+<button id="new"><svg viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></svg><span>New Tab</span></button>
+<ul id="tabs"></ul>
+<footer>
+  <div id="engines" role="radiogroup">
+    <button data-engine="google" title="Google">G</button>
+    <button data-engine="duckduckgo" title="DuckDuckGo">D</button>
+  </div>
+  <span class="grow"></span>
+  <button data-page="chrome://downloads" title="Downloads (⌘⇧J)"><svg viewBox="0 0 16 16"><path d="M8 2.5v8M4.5 7 8 10.5 11.5 7M3 13.5h10"/></svg></button>
+  <button data-page="chrome://history" title="History (⌘Y)"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.5"/><path d="M8 5v3l2 1.5"/></svg></button>
+  <button data-page="chrome://extensions" title="Extensions"><svg viewBox="0 0 16 16"><path d="M6 2.5h2.5a1.5 1.5 0 0 1 3 0V5H13v3h-1.5a1.5 1.5 0 0 0 0 3H13v2.5H10v-1a1.5 1.5 0 0 0-3 0v1H3V10h1a1.5 1.5 0 0 0 0-3H3V5h3z"/></svg></button>
+  <button data-page="chrome://settings" title="Settings (⌘,)"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="2.2"/><path d="M8 1.8v1.7M8 12.5v1.7M1.8 8h1.7M12.5 8h1.7M3.6 3.6l1.2 1.2M11.2 11.2l1.2 1.2M3.6 12.4l1.2-1.2M11.2 4.8l1.2-1.2"/></svg></button>
+</footer>
+<!--script-->
+</body>
+</html>

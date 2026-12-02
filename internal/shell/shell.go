@@ -1,0 +1,259 @@
+package shell
+
+import (
+	"io/fs"
+	"time"
+
+	"github.com/energye/cef/cef"
+	cefTypes "github.com/energye/cef/cef/types"
+	"github.com/energye/lcl/lcl"
+
+	"m82/internal/store"
+)
+
+const (
+	titlebar  = 38
+	gap       = 8
+	edge      = 6
+	maxClosed = 25
+)
+
+type Shell struct {
+	store    *store.Store
+	settings store.Settings
+	history  *store.History
+	ui       fs.FS
+	quit     func()
+
+	owner   lcl.IComponent
+	win     cef.ICEFWindowComponent_150
+	column  cef.ICEFPanelComponent_150
+	content cef.ICEFPanelComponent_150
+	spacer  cef.ICEFPanelComponent_150
+
+	chromeC cef.IChromium_150
+	chromeV cef.ICEFBrowserViewComponent_150
+
+	side      *uiView
+	sideOV    cef.ICefOverlayController
+	palette   *uiView
+	paletteOV cef.ICefOverlayController
+
+	width, height int32
+	screenX       int32
+	screenY       int32
+	paletteOpen   bool
+	paletteMode   string
+	paletteH      int32
+
+	tabs    []*Tab
+	active  *Tab
+	closed  []store.SavedTab
+	nextID  int
+	peeking bool
+	dark    bool
+	closing bool
+	built   bool
+}
+
+func New(st *store.Store, ui fs.FS, quit func()) *Shell {
+	return &Shell{store: st, settings: st.LoadSettings(), history: st.History(), ui: ui, quit: quit, paletteH: 64}
+}
+
+func (s *Shell) Start() {
+	s.owner = lcl.NewComponent(nil)
+	s.dark = systemDark()
+	s.win = cef.NewWindowComponent(s.owner)
+	s.win.SetOnWindowCreated(func(sender lcl.IObject, w cef.ICefWindow) { s.build() })
+	s.win.SetOnIsFrameless(func(sender lcl.IObject, w cef.ICefWindow, r *bool) { *r = true })
+	s.win.SetOnWithStandardWindowButtons(func(sender lcl.IObject, w cef.ICefWindow, r *bool) { *r = true })
+	s.win.SetOnGetTitlebarHeight(func(sender lcl.IObject, w cef.ICefWindow, h *float32, r *bool) {
+		*h = titlebar
+		*r = true
+	})
+	s.win.SetOnGetWindowRuntimeStyle(func(sender lcl.IObject, r *cefTypes.TCefRuntimeStyle) {
+		*r = cefTypes.CEF_RUNTIME_STYLE_CHROME
+	})
+	s.win.SetOnGetInitialBounds(func(sender lcl.IObject, w cef.ICefWindow, r *cef.TCefRect) {
+		*r = cef.TCefRect{X: 80, Y: 60, Width: 1280, Height: 820}
+	})
+	s.win.SetOnCanResize(func(sender lcl.IObject, w cef.ICefWindow, r *bool) { *r = true })
+	s.win.SetOnCanMaximize(func(sender lcl.IObject, w cef.ICefWindow, r *bool) { *r = true })
+	s.win.SetOnCanMinimize(func(sender lcl.IObject, w cef.ICefWindow, r *bool) { *r = true })
+	s.win.SetOnWindowBoundsChanged(func(sender lcl.IObject, w cef.ICefWindow, b cef.TCefRect) {
+		s.screenX, s.screenY, s.width, s.height = b.X, b.Y, b.Width, b.Height
+		s.place()
+	})
+	s.win.SetOnCanClose(s.canClose)
+	s.win.SetOnWindowClosing(func(sender lcl.IObject, w cef.ICefWindow) { s.quit() })
+	s.win.CreateTopLevelWindow()
+}
+
+func (s *Shell) build() {
+	s.win.SetTitle("m82")
+	s.layout()
+	s.chromeC, s.chromeV = s.newView("about:blank", true)
+	s.chromeV.SetVisible(false)
+
+	s.side = s.newUIView(s.page("sidebar"), s.onSidebar)
+	s.sideOV = s.win.AddOverlayView(s.side.view.BrowserView(), cefTypes.CEF_DOCKING_MODE_CUSTOM, true)
+
+	s.palette = s.newUIView(s.page("palette"), s.onPalette)
+	s.paletteOV = s.win.AddOverlayView(s.palette.view.BrowserView(), cefTypes.CEF_DOCKING_MODE_CUSTOM, true)
+	s.paletteOV.SetVisible(false)
+
+	b := s.win.BoundsInScreen()
+	s.screenX, s.screenY, s.width, s.height = b.X, b.Y, b.Width, b.Height
+	s.built = true
+	s.apply()
+	s.win.Show()
+	s.restore()
+	go s.tick()
+}
+
+func (s *Shell) layout() {
+	bg := s.background()
+	s.win.SetBackgroundColor(bg)
+	box := s.win.SetToBoxLayout(cef.TCefBoxLayoutSettings{Horizontal: 1, CrossAxisAlignment: cefTypes.CEF_AXIS_ALIGNMENT_STRETCH})
+
+	s.column = cef.NewPanelComponent(s.owner)
+	s.column.CreatePanel()
+	s.column.SetBackgroundColor(bg)
+	s.win.AddChildView(s.column.AsView())
+	box.SetFlexForView(s.column.AsView(), 1)
+
+	s.content = cef.NewPanelComponent(s.owner)
+	s.content.CreatePanel()
+	s.content.SetToFillLayout()
+	s.content.SetBackgroundColor(bg)
+	s.column.AddChildView(s.content.AsView())
+
+	s.spacer = cef.NewPanelComponent(s.owner)
+	s.spacer.CreatePanel()
+	s.spacer.SetBackgroundColor(bg)
+	s.spacer.SetOnGetPreferredSize(func(sender lcl.IObject, v cef.ICefView, r *cef.TCefSize) {
+		*r = cef.TCefSize{Width: s.settings.SidebarWidth, Height: 1}
+	})
+	s.win.AddChildView(s.spacer.AsView())
+	box.SetFlexForView(s.spacer.AsView(), 0)
+}
+
+func (s *Shell) apply() {
+	collapsed := s.settings.SidebarCollapsed
+	right := int32(0)
+	if collapsed {
+		right = gap
+	}
+	s.column.SetToBoxLayout(cef.TCefBoxLayoutSettings{
+		CrossAxisAlignment: cefTypes.CEF_AXIS_ALIGNMENT_STRETCH,
+		DefaultFlex:        1,
+		InsideBorderInsets: cef.TCefInsets{Top: titlebar, Left: gap, Bottom: gap, Right: right},
+	})
+	s.spacer.SetVisible(!collapsed)
+	s.column.Layout()
+	s.win.Layout()
+	s.place()
+}
+
+func (s *Shell) place() {
+	if !s.built {
+		return
+	}
+	w := s.settings.SidebarWidth
+	s.sideOV.SetBounds(cef.TCefRect{X: s.width - w, Y: 0, Width: w, Height: s.height})
+	s.sideOV.SetVisible(!s.settings.SidebarCollapsed || s.peeking)
+
+	area := s.width
+	if !s.settings.SidebarCollapsed {
+		area -= w
+	}
+	pw := max(min(int32(680), area-4*gap), 240)
+	s.paletteOV.SetBounds(cef.TCefRect{X: max((area-pw)/2, gap), Y: s.height / 6, Width: pw, Height: s.paletteH})
+	s.paletteOV.SetVisible(s.paletteOpen)
+}
+
+func (s *Shell) background() cefTypes.TCefColor {
+	if s.dark {
+		return cefTypes.TCefColor(0xff17171b)
+	}
+	return cefTypes.TCefColor(0xffe9e9ee)
+}
+
+func (s *Shell) theme() {
+	dark := systemDark()
+	if dark == s.dark {
+		return
+	}
+	s.dark = dark
+	bg := s.background()
+	s.win.SetBackgroundColor(bg)
+	s.column.SetBackgroundColor(bg)
+	s.content.SetBackgroundColor(bg)
+	s.spacer.SetBackgroundColor(bg)
+}
+
+func (s *Shell) toggleSidebar() {
+	s.settings.SidebarCollapsed = !s.settings.SidebarCollapsed
+	s.peeking = false
+	_ = s.store.SaveSettings(s.settings)
+	s.apply()
+	s.push()
+}
+
+func (s *Shell) peek(on bool) {
+	if !s.settings.SidebarCollapsed || s.peeking == on {
+		return
+	}
+	s.peeking = on
+	s.place()
+	s.push()
+}
+
+func (s *Shell) hover() {
+	if !s.built || !s.settings.SidebarCollapsed || s.paletteOpen {
+		return
+	}
+	x, y, ok := cursor()
+	if !ok {
+		return
+	}
+	inY := y >= s.screenY && y <= s.screenY+s.height
+	right := s.screenX + s.width
+	switch {
+	case !s.peeking && inY && x >= right-edge && x <= right+1:
+		s.peek(true)
+	case s.peeking && (!inY || x < right-s.settings.SidebarWidth-12 || x > right+40):
+		s.peek(false)
+	}
+}
+
+func (s *Shell) tick() {
+	fast := time.NewTicker(60 * time.Millisecond)
+	second := time.NewTicker(time.Second)
+	slow := time.NewTicker(30 * time.Second)
+	defer fast.Stop()
+	defer second.Stop()
+	defer slow.Stop()
+	for {
+		select {
+		case <-fast.C:
+			later(s.hover)
+		case <-second.C:
+			later(s.theme)
+		case <-slow.C:
+			later(func() {
+				s.sweep()
+				_ = s.history.Flush()
+			})
+		}
+	}
+}
+
+func (s *Shell) canClose(sender lcl.IObject, w cef.ICefWindow, result *bool) {
+	if !s.closing {
+		s.closing = true
+		s.save()
+		_ = s.history.Flush()
+	}
+	*result = true
+}

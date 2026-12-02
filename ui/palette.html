@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>m82</title>
+<!--style-->
+<style>
+html, body { background: var(--surface); height: auto; }
+body { padding: 8px; }
+
+form { display: flex; align-items: center; gap: 10px; height: 48px; padding: 0 12px; }
+form svg { flex: none; color: var(--muted); }
+
+#q {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  background: none;
+  color: var(--fg);
+  font: 17px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  user-select: text;
+}
+
+#q::placeholder { color: var(--muted); }
+
+ul { list-style: none; display: flex; flex-direction: column; gap: 2px; }
+ul:not(:empty) { border-top: 1px solid var(--line); padding-top: 6px; margin-top: 2px; }
+
+li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 38px;
+  padding: 0 12px;
+  border-radius: 8px;
+}
+
+li[aria-selected="true"] { background: var(--active); }
+li .text { flex: 1; min-width: 0; display: flex; gap: 8px; align-items: baseline; overflow: hidden; white-space: nowrap; }
+li .main { overflow: hidden; text-overflow: ellipsis; }
+li .sub { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; }
+li .kind { flex: none; color: var(--muted); font-size: 11px; }
+li svg { flex: none; color: var(--muted); }
+</style>
+</head>
+<body>
+<form id="f" autocomplete="off">
+  <svg viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3"/></svg>
+  <input id="q" spellcheck="false" placeholder="Search or enter address">
+</form>
+<ul id="list"></ul>
+<!--script-->
+</body>
+</html>

@@ -1,0 +1,236 @@
+package shell
+
+import (
+	"context"
+	"encoding/json"
+	"io"
+	"net/http"
+	"net/url"
+	"strings"
+	"time"
+
+	"m82/internal/search"
+)
+
+type item struct {
+	Kind  string `json:"kind"`
+	Title string `json:"title"`
+	URL   string `json:"url"`
+	ID    int    `json:"id,omitempty"`
+}
+
+type results struct {
+	Seq   int    `json:"seq"`
+	Items []item `json:"items"`
+	More  bool   `json:"more"`
+}
+
+var pages = []item{
+	{Kind: "page", Title: "Settings", URL: "chrome://settings"},
+	{Kind: "page", Title: "Extensions", URL: "chrome://extensions"},
+	{Kind: "page", Title: "Chrome Web Store", URL: "https://chromewebstore.google.com"},
+	{Kind: "page", Title: "Downloads", URL: "chrome://downloads"},
+	{Kind: "page", Title: "History", URL: "chrome://history"},
+	{Kind: "page", Title: "Passwords", URL: "chrome://password-manager"},
+	{Kind: "page", Title: "Bookmarks", URL: "chrome://bookmarks"},
+	{Kind: "page", Title: "Flags", URL: "chrome://flags"},
+}
+
+var client = &http.Client{Timeout: 1500 * time.Millisecond}
+
+func (s *Shell) openPalette(mode string) {
+	s.paletteMode = mode
+	s.paletteOpen = true
+	s.peeking = false
+	s.place()
+	text := ""
+	if mode == "url" && s.active != nil {
+		text = s.active.URL
+	}
+	s.palette.emit("open", map[string]string{"mode": mode, "text": text})
+	later(func() {
+		later(func() {
+			size := s.paletteOV.GetSize()
+			keyChild(size.Width, size.Height)
+			s.palette.focus()
+		})
+	})
+}
+
+func (s *Shell) closePalette(refocus bool) {
+	if !s.paletteOpen {
+		return
+	}
+	s.paletteOpen = false
+	s.place()
+	keyMain()
+	if refocus {
+		s.focusContent()
+	}
+}
+
+func (s *Shell) onPalette(m message) {
+	switch m.Op {
+	case "query":
+		s.query(m.Seq, m.Text)
+	case "height":
+		if m.Height > 0 {
+			s.paletteH = min(m.Height, s.height-s.height/6-gap)
+			s.place()
+		}
+	case "go":
+		s.closePalette(false)
+		u := search.Resolve(m.Text, s.settings.Engine)
+		if m.URL != "" {
+			u = m.URL
+		}
+		if s.paletteMode == "new" || s.active == nil {
+			s.open(u, true)
+		} else {
+			s.navigate(u)
+		}
+	case "tab":
+		s.closePalette(false)
+		if t := s.find(m.ID); t != nil {
+			s.activate(t)
+		}
+	case "close":
+		s.closePalette(true)
+	}
+}
+
+func (s *Shell) query(seq int, text string) {
+	q := strings.ToLower(strings.TrimSpace(text))
+	var items []item
+	if q != "" {
+		for _, t := range s.tabs {
+			if len(items) >= 4 {
+				break
+			}
+			if strings.Contains(strings.ToLower(t.Title), q) || strings.Contains(strings.ToLower(t.URL), q) {
+				items = append(items, item{Kind: "tab", Title: t.Title, URL: t.URL, ID: t.ID})
+			}
+		}
+		for _, p := range pages {
+			if strings.Contains(strings.ToLower(p.Title), q) || strings.HasPrefix(p.URL, q) {
+				items = append(items, p)
+			}
+		}
+		seen := map[string]bool{}
+		for _, it := range items {
+			seen[it.URL] = true
+		}
+		for _, v := range s.history.Search(q, 5) {
+			if !seen[v.URL] {
+				items = append(items, item{Kind: "history", Title: v.Title, URL: v.URL})
+			}
+		}
+	}
+	engine := s.settings.Engine
+	s.palette.emit("results", results{Seq: seq, Items: items, More: q != ""})
+	if q == "" {
+		return
+	}
+	go func() {
+		list := suggest(engine, text)
+		later(func() {
+			out := make([]item, 0, len(list))
+			for _, sug := range list {
+				out = append(out, item{Kind: "search", Title: sug, URL: engine.Query(sug)})
+			}
+			s.palette.emit("suggestions", results{Seq: seq, Items: out})
+		})
+	}()
+}
+
+func suggest(e search.Engine, q string) []string {
+	endpoint := "https://suggestqueries.google.com/complete/search?client=firefox&q=" + url.QueryEscape(q)
+	if e == search.DuckDuckGo {
+		endpoint = "https://duckduckgo.com/ac/?type=list&q=" + url.QueryEscape(q)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 1500*time.Millisecond)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
+	if err != nil {
+		return nil
+	}
+	resp, err := client.Do(req)
+	if err != nil {
+		return nil
+	}
+	defer resp.Body.Close()
+	body, err := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
+	if err != nil {
+		return nil
+	}
+	var raw []json.RawMessage
+	if json.Unmarshal(body, &raw) != nil || len(raw) < 2 {
+		return nil
+	}
+	var list []string
+	if json.Unmarshal(raw[1], &list) != nil {
+		return nil
+	}
+	if len(list) > 6 {
+		list = list[:6]
+	}
+	return list
+}
+
+func (s *Shell) onSidebar(m message) {
+	switch m.Op {
+	case "ready":
+		s.push()
+	case "palette":
+		s.openPalette(m.Mode)
+	case "select":
+		if t := s.find(m.ID); t != nil {
+			s.activate(t)
+		}
+	case "close":
+		if t := s.find(m.ID); t != nil {
+			s.close(t)
+		}
+	case "pin":
+		if t := s.find(m.ID); t != nil {
+			t.Pinned = !t.Pinned
+			s.changed()
+		}
+	case "move":
+		s.move(m.From, m.To)
+	case "back":
+		s.back()
+	case "forward":
+		s.forward()
+	case "reload":
+		s.reload()
+	case "engine":
+		if e := search.Engine(m.Engine); e.Valid() {
+			s.settings.Engine = e
+			_ = s.store.SaveSettings(s.settings)
+			s.push()
+		}
+	case "toggleSidebar":
+		s.toggleSidebar()
+	case "page":
+		s.open(m.URL, true)
+	case "find":
+		s.findText(m.Text, m.Forward)
+	case "findStop":
+		s.stopFind()
+	case "content":
+		s.focusContent()
+	}
+}
+
+func (s *Shell) page(name string) string {
+	html, err := readFile(s.ui, "ui/"+name+".html")
+	if err != nil {
+		return "about:blank"
+	}
+	css, _ := readFile(s.ui, "ui/base.css")
+	js, _ := readFile(s.ui, "ui/"+name+".js")
+	html = strings.Replace(html, "<!--style-->", "<style>"+css+"</style>", 1)
+	html = strings.Replace(html, "<!--script-->", "<script>"+js+"</script>", 1)
+	return "data:text/html;charset=utf-8," + url.PathEscape(html)
+}

@@ -1,0 +1,83 @@
+package main
+
+import (
+	"embed"
+	"fmt"
+	"os"
+	"path/filepath"
+	"runtime"
+	"strings"
+
+	cefTypes "github.com/energye/cef/cef/types"
+	"github.com/energye/energy/v3/cef"
+
+	"m82/internal/shell"
+	"m82/internal/store"
+)
+
+//go:embed ui
+var ui embed.FS
+
+var keychain string
+
+func init() {
+	runtime.LockOSThread()
+}
+
+func main() {
+	if mainProcess() {
+		prepareApplication()
+	}
+	st, err := store.Open()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "m82:", err)
+		os.Exit(1)
+	}
+
+	app := cef.Init()
+	if app == nil {
+		os.Exit(1)
+	}
+	app.SetLogSeverity(cefTypes.LOGSEVERITY_ERROR)
+	app.SetLogFile(filepath.Join(st.Dir, "m82.log"))
+	if path := os.Getenv("M82_LOG"); path != "" {
+		app.SetLogSeverity(cefTypes.LOGSEVERITY_WARNING)
+		app.SetLogFile(path)
+	}
+	app.SetRootCache(st.Dir)
+	app.SetCache(st.CacheDir())
+	app.SetDisableBackgroundNetworking(true)
+	app.SetDisableFeatures("Translate,MediaRouter,OptimizationHints,AutofillServerCommunication,InterestFeedContentSuggestions")
+	app.AddCustomCommandLine("process-per-site", "")
+	if keychain == "mock" {
+		app.AddCustomCommandLine("use-mock-keychain", "")
+	}
+	if port := os.Getenv("M82_DEBUG_PORT"); port != "" {
+		app.AddCustomCommandLine("remote-debugging-port", port)
+		app.AddCustomCommandLine("remote-allow-origins", "http://127.0.0.1:"+port)
+	}
+	app.SetExternalMessagePump(false)
+	app.SetMultiThreadedMessageLoop(false)
+
+	switch {
+	case app.IsMainProcess():
+		sh := shell.New(st, ui, app.QuitMessageLoop)
+		app.SetOnContextInitializedEvent(sh.Start)
+		if app.StartMainProcess() {
+			app.RunMessageLoop()
+		}
+	case runtime.GOOS == "darwin" || app.BrowserSubprocessPath() != "":
+		app.StartSubProcess()
+	default:
+		app.StartMainProcess()
+	}
+}
+
+func mainProcess() bool {
+	for _, a := range os.Args[1:] {
+		if strings.HasPrefix(a, "--type=") {
+			return false
+		}
+	}
+	return true
+}

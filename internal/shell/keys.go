@@ -1,0 +1,304 @@
+package shell
+
+import (
+	"io/fs"
+	"runtime"
+
+	"github.com/energye/cef/cef"
+	cefTypes "github.com/energye/cef/cef/types"
+	"github.com/energye/lcl/lcl"
+	"github.com/energye/lcl/types"
+)
+
+const (
+	vkTab      = 0x09
+	vkEscape   = 0x1B
+	vkLeft     = 0x25
+	vkRight    = 0x27
+	vkF5       = 0x74
+	vkF12      = 0x7B
+	vkNumpad0  = 0x60
+	vkNumpad1  = 0x61
+	vkNumpad9  = 0x69
+	vkAdd      = 0x6B
+	vkSubtract = 0x6D
+	vkComma    = 0xBC
+	vkPlus     = 0xBB
+	vkMinus    = 0xBD
+	vkOpen     = 0xDB
+	vkClose    = 0xDD
+)
+
+const mac = runtime.GOOS == "darwin"
+
+type keyMods struct {
+	mod, shift, alt, ctrl bool
+}
+
+func (s *Shell) onPreKey(sender lcl.IObject, browser cef.ICefBrowser, e cef.TCefKeyEvent, osEvent cefTypes.TCefEventHandle, isShortcut *bool, result *bool) {
+	if e.Kind != cefTypes.KEYEVENT_RAWKEYDOWN {
+		return
+	}
+	m := keyMods{
+		shift: e.Modifiers&cefTypes.EVENTFLAG_SHIFT_DOWN != 0,
+		alt:   e.Modifiers&cefTypes.EVENTFLAG_ALT_DOWN != 0,
+		ctrl:  e.Modifiers&cefTypes.EVENTFLAG_CONTROL_DOWN != 0,
+	}
+	if mac {
+		m.mod = e.Modifiers&cefTypes.EVENTFLAG_COMMAND_DOWN != 0
+	} else {
+		m.mod = m.ctrl
+	}
+	if mac && m.mod && !m.alt && edit(browser, e.WindowsKeyCode, m.shift) {
+		*result = true
+		return
+	}
+	run := s.shortcut(e.WindowsKeyCode, m)
+	if run == nil {
+		return
+	}
+	*result = true
+	later(run)
+}
+
+func edit(browser cef.ICefBrowser, key int32, shift bool) bool {
+	frame := browser.GetFocusedFrame()
+	if frame == nil || !frame.IsValid() {
+		return false
+	}
+	switch key {
+	case 'C':
+		frame.Copy()
+	case 'X':
+		frame.Cut()
+	case 'V':
+		frame.Paste()
+	case 'A':
+		frame.SelectAll()
+	case 'Z':
+		if shift {
+			frame.Redo()
+		} else {
+			frame.Undo()
+		}
+	default:
+		return false
+	}
+	return true
+}
+
+func (s *Shell) shortcut(key int32, m keyMods) func() {
+	switch {
+	case key == vkEscape && !m.mod && s.paletteOpen:
+		return func() { s.closePalette(true) }
+	case m.ctrl && key == vkTab:
+		if m.shift {
+			return func() { s.cycle(-1) }
+		}
+		return func() { s.cycle(1) }
+	case key == vkF5 && !m.mod:
+		if m.shift {
+			return s.hardReload
+		}
+		return s.reload
+	case key == vkF12 && !m.mod:
+		return s.devtools
+	case !mac && m.alt && !m.mod && key == vkLeft:
+		return s.back
+	case !mac && m.alt && !m.mod && key == vkRight:
+		return s.forward
+	case !m.mod:
+		return nil
+	case m.alt && key == vkLeft:
+		return func() { s.cycle(-1) }
+	case m.alt && key == vkRight:
+		return func() { s.cycle(1) }
+	case m.alt && key == 'I':
+		return s.devtools
+	case m.alt:
+		return nil
+	}
+
+	switch key {
+	case 'T':
+		if m.shift {
+			return s.reopen
+		}
+		return func() { s.openPalette("new") }
+	case 'N':
+		if m.shift {
+			return nil
+		}
+		return func() { s.openPalette("new") }
+	case 'L':
+		return func() { s.openPalette("url") }
+	case 'F':
+		return s.focusFind
+	case 'G':
+		return func() { s.side.emit("findStep", !m.shift) }
+	case 'W':
+		return func() {
+			if s.active != nil {
+				s.close(s.active)
+			}
+		}
+	case 'R':
+		if m.shift {
+			return s.hardReload
+		}
+		return s.reload
+	case 'S':
+		return s.toggleSidebar
+	case 'D':
+		return func() {
+			if s.active != nil {
+				s.active.Pinned = !s.active.Pinned
+				s.changed()
+			}
+		}
+	case 'Y':
+		return func() { s.open("chrome://history", true) }
+	case 'J':
+		if m.shift {
+			return func() { s.open("chrome://downloads", true) }
+		}
+	case vkComma:
+		return func() { s.open("chrome://settings", true) }
+	case vkOpen:
+		return s.back
+	case vkClose:
+		return s.forward
+	case vkPlus, vkAdd:
+		return func() { s.zoom(1) }
+	case vkMinus, vkSubtract:
+		return func() { s.zoom(-1) }
+	case '0', vkNumpad0:
+		return func() { s.zoom(0) }
+	case 'Q':
+		if mac {
+			return func() { s.win.Close() }
+		}
+	}
+	switch {
+	case key >= '1' && key <= '9':
+		n := int(key - '1')
+		return func() { s.nth(n) }
+	case key >= vkNumpad1 && key <= vkNumpad9:
+		n := int(key - vkNumpad1)
+		return func() { s.nth(n) }
+	}
+	return nil
+}
+
+func (s *Shell) cycle(delta int) {
+	if len(s.tabs) == 0 {
+		return
+	}
+	i := s.index(s.active) + delta
+	if i < 0 {
+		i = len(s.tabs) - 1
+	} else if i >= len(s.tabs) {
+		i = 0
+	}
+	s.activate(s.tabs[i])
+}
+
+func (s *Shell) nth(n int) {
+	if len(s.tabs) == 0 {
+		return
+	}
+	if n >= 8 || n >= len(s.tabs) {
+		n = len(s.tabs) - 1
+	}
+	s.activate(s.tabs[n])
+}
+
+func (s *Shell) back() {
+	if c := s.ready(); c != nil {
+		c.GoBack()
+	}
+}
+
+func (s *Shell) forward() {
+	if c := s.ready(); c != nil {
+		c.GoForward()
+	}
+}
+
+func (s *Shell) reload() {
+	if c := s.ready(); c != nil {
+		c.Reload()
+	}
+}
+
+func (s *Shell) hardReload() {
+	if c := s.ready(); c != nil {
+		c.ReloadIgnoreCache()
+	}
+}
+
+func (s *Shell) zoom(dir int) {
+	c := s.ready()
+	if c == nil {
+		return
+	}
+	switch {
+	case dir > 0:
+		c.IncZoomStep()
+	case dir < 0:
+		c.DecZoomStep()
+	default:
+		c.ResetZoomStep()
+	}
+}
+
+func (s *Shell) devtools() {
+	if c := s.ready(); c != nil {
+		c.ShowDevToolsWithPointWinControl(types.Point(0, 0), nil)
+	}
+}
+
+func (s *Shell) reopen() {
+	n := len(s.closed)
+	if n == 0 {
+		return
+	}
+	saved := s.closed[n-1]
+	s.closed = s.closed[:n-1]
+	t := s.open(saved.URL, true)
+	t.Title, t.Pinned = saved.Title, saved.Pinned
+	s.changed()
+}
+
+func (s *Shell) focusFind() {
+	if s.settings.SidebarCollapsed {
+		s.peek(true)
+	}
+	s.side.focus()
+	s.side.emit("find", nil)
+}
+
+func (s *Shell) findText(text string, forward bool) {
+	c := s.ready()
+	if c == nil {
+		return
+	}
+	if text == "" {
+		c.StopFinding(true)
+		s.side.emit("findResult", []int32{0, 0})
+		return
+	}
+	c.Find(text, forward, false, true)
+}
+
+func (s *Shell) stopFind() {
+	if c := s.ready(); c != nil {
+		c.StopFinding(true)
+	}
+	s.focusContent()
+}
+
+func readFile(fsys fs.FS, name string) (string, error) {
+	b, err := fs.ReadFile(fsys, name)
+	return string(b), err
+}
