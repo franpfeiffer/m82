@@ -44,11 +44,15 @@ lib_url="https://github.com/energye/lib/releases/download/$release/$lib_asset"
 mkdir -p "$dir/dl" "$dir/cef" "$dir/lib"
 cd "$dir/dl"
 
+verify() {
+  if command -v "sha$1sum" >/dev/null; then "sha$1sum" -c -; else shasum -a "$1" -c -; fi
+}
+
 [[ -f cef.tar.bz2 ]] || curl -fsSLo cef.tar.bz2 "$cef_url"
-echo "$(curl -fsSL "$cef_url.sha1")  cef.tar.bz2" | shasum -a 1 -c -
+echo "$(curl -fsSL "$cef_url.sha1")  cef.tar.bz2" | verify 1
 
 [[ -f libenergy.zip ]] || curl -fsSLo libenergy.zip "$lib_url"
-echo "$lib_sha256  libenergy.zip" | shasum -a 256 -c -
+echo "$lib_sha256  libenergy.zip" | verify 256
 
 tar -xjf cef.tar.bz2 -C "$dir/cef" --strip-components=1
 unzip -oq libenergy.zip -d "$dir/lib"
