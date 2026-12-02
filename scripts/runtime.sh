@@ -34,28 +34,23 @@ case "$os-$arch" in
     ;;
 esac
 
-if [[ -d "$dir/cef/Release" && -f "$dir/lib/$lib_file" ]]; then
-  exit 0
-fi
-
 cef_url="https://cef-builds.spotifycdn.com/cef_binary_${cef_version//+/%2B}_${cef_platform}_minimal.tar.bz2"
 lib_url="https://github.com/energye/lib/releases/download/$release/$lib_asset"
-
-mkdir -p "$dir/dl" "$dir/cef" "$dir/lib"
-cd "$dir/dl"
 
 verify() {
   if command -v "sha$1sum" >/dev/null; then "sha$1sum" -c -; else shasum -a "$1" -c -; fi
 }
 
-[[ -f cef.tar.bz2 ]] || curl -fsSLo cef.tar.bz2 "$cef_url"
-echo "$(curl -fsSL "$cef_url.sha1")  cef.tar.bz2" | verify 1
-
-[[ -f libenergy.zip ]] || curl -fsSLo libenergy.zip "$lib_url"
-echo "$lib_sha256  libenergy.zip" | verify 256
-
-tar -xjf cef.tar.bz2 -C "$dir/cef" --strip-components=1
-unzip -oq libenergy.zip -d "$dir/lib"
+if [[ ! -d "$dir/cef/Release" || ! -f "$dir/lib/$lib_file" ]]; then
+  mkdir -p "$dir/dl" "$dir/cef" "$dir/lib"
+  cd "$dir/dl"
+  [[ -f cef.tar.bz2 ]] || curl -fsSLo cef.tar.bz2 "$cef_url"
+  echo "$(curl -fsSL "$cef_url.sha1")  cef.tar.bz2" | verify 1
+  [[ -f libenergy.zip ]] || curl -fsSLo libenergy.zip "$lib_url"
+  echo "$lib_sha256  libenergy.zip" | verify 256
+  tar -xjf cef.tar.bz2 -C "$dir/cef" --strip-components=1
+  unzip -oq libenergy.zip -d "$dir/lib"
+fi
 
 if [[ "$os-$arch" == "darwin-arm64" ]]; then
   lib="$dir/lib/$lib_file"
@@ -65,6 +60,19 @@ if [[ "$os-$arch" == "darwin-arm64" ]]; then
     printf '\x1f\x20\x03\xd5' | dd of="$lib" bs=1 seek="$offset" conv=notrunc status=none
   elif [[ "$current" != "1f2003d5" ]]; then
     echo "libenergy: unexpected bytes at $offset ($current), refusing to patch" >&2
+    exit 1
+  fi
+fi
+
+if [[ "$os" == "darwin" ]]; then
+  framework="$dir/cef/Release/Chromium Embedded Framework.framework/Chromium Embedded Framework"
+  stock="Chromium Safe Storage"
+  ours="m82 Safe Storage Keys"
+  found="$(LC_ALL=C grep -aoc "$stock" "$framework" || true)"
+  if [[ "$found" == "1" ]]; then
+    perl -0777 -pi -e "s/\Q$stock\E/$ours/" "$framework"
+  elif [[ "$found" != "0" ]] || ! LC_ALL=C grep -aq "$ours" "$framework"; then
+    echo "cef: keychain service name not found exactly once, refusing to patch" >&2
     exit 1
   fi
 fi
