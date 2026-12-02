@@ -11,6 +11,8 @@ let base = [];
 let suggestions = [];
 let selected = 0;
 let pointer = { x: -1, y: -1 };
+let typed = "";
+let inline = false;
 
 const send = (op, args = {}) => window.ipc && window.ipc.emit("cmd", [{ op, ...args }]);
 
@@ -65,8 +67,18 @@ function choose(it) {
   else send("go", { url: it.url });
 }
 
-q.oninput = () => {
+function complete(full) {
+  if (!inline || !full || q.value !== typed) return;
+  if (full.length <= typed.length || !full.toLowerCase().startsWith(typed.toLowerCase())) return;
+  if (q.selectionStart !== typed.length || q.selectionEnd !== typed.length) return;
+  q.value = typed + full.slice(typed.length);
+  q.setSelectionRange(typed.length, q.value.length);
+}
+
+q.oninput = (e) => {
   seq++;
+  typed = q.value;
+  inline = !(e.inputType || "").startsWith("delete") && q.selectionStart === q.value.length;
   selected = 0;
   suggestions = [];
   if (!q.value.trim()) base = [];
@@ -78,7 +90,13 @@ q.onkeydown = (e) => {
   const n = list.children.length;
   if (e.key === "ArrowDown") { e.preventDefault(); if (n) { selected = (selected + 1) % n; mark(); } }
   else if (e.key === "ArrowUp") { e.preventDefault(); if (n) { selected = (selected - 1 + n) % n; mark(); } }
-  else if (e.key === "Escape") { send("close"); }
+  else if (e.key === "Escape") {
+    if (q.selectionStart !== q.selectionEnd && q.selectionEnd === q.value.length && q.value !== typed) {
+      e.preventDefault();
+      q.value = typed;
+      render();
+    } else send("close");
+  }
 };
 
 document.getElementById("f").onsubmit = (e) => {
@@ -94,7 +112,9 @@ document.getElementById("f").onsubmit = (e) => {
     base = [];
     suggestions = [];
     selected = 0;
+    inline = false;
     q.value = (o && o.text) || "";
+    typed = q.value;
     q.placeholder = o && o.mode === "new" ? "Open a new tab…" : "Search or enter address";
     render();
     setTimeout(() => { q.focus(); q.select(); }, 0);
@@ -102,6 +122,7 @@ document.getElementById("f").onsubmit = (e) => {
   window.ipc.on("results", (r) => {
     if (r.seq !== seq) return;
     base = r.items || [];
+    complete(r.complete);
     render();
   });
   window.ipc.on("suggestions", (r) => {

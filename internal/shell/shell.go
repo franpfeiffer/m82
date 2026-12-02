@@ -51,6 +51,7 @@ type Shell struct {
 	closed  []store.SavedTab
 	nextID  int
 	peeking bool
+	finding bool
 	dark    bool
 	closing bool
 	built   bool
@@ -207,6 +208,15 @@ func (s *Shell) toggleSidebar() {
 	_ = s.store.SaveSettings(s.settings)
 	s.apply()
 	s.push()
+	s.settle()
+}
+
+func (s *Shell) settle() {
+	later(func() {
+		if !s.paletteOpen && !s.finding {
+			s.focusContent()
+		}
+	})
 }
 
 func (s *Shell) peek(on bool) {
@@ -216,6 +226,7 @@ func (s *Shell) peek(on bool) {
 	s.peeking = on
 	s.place()
 	s.push()
+	s.settle()
 }
 
 func (s *Shell) hover() {
@@ -231,7 +242,7 @@ func (s *Shell) hover() {
 	switch {
 	case !s.peeking && inY && x >= right-edge && x <= right+1:
 		s.peek(true)
-	case s.peeking && (!inY || x < right-s.settings.SidebarWidth-12 || x > right+40):
+	case s.peeking && !s.finding && (!inY || x < right-s.settings.SidebarWidth-12 || x > right+40):
 		s.peek(false)
 	}
 }

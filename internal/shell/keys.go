@@ -53,6 +53,16 @@ func (s *Shell) onPreKey(sender lcl.IObject, browser cef.ICefBrowser, e cef.TCef
 		*result = true
 		return
 	}
+	if e.WindowsKeyCode == vkEscape && s.palette.owns(browser) {
+		return
+	}
+	if !(m.mod && e.WindowsKeyCode == 'Q') && s.popup(browser) {
+		if m.mod && !m.shift && !m.alt && e.WindowsKeyCode == 'W' {
+			*result = true
+			browser.GetHost().CloseBrowser(false)
+		}
+		return
+	}
 	run := s.shortcut(e.WindowsKeyCode, m)
 	if run == nil {
 		return
@@ -271,11 +281,16 @@ func (s *Shell) reopen() {
 }
 
 func (s *Shell) focusFind() {
+	s.finding = true
 	if s.settings.SidebarCollapsed {
 		s.peek(true)
 	}
-	s.side.focus()
 	s.side.emit("find", nil)
+	later(func() {
+		size := s.sideOV.GetSize()
+		keyChild(size.Width, size.Height)
+		s.side.focus()
+	})
 }
 
 func (s *Shell) findText(text string, forward bool) {
@@ -292,6 +307,7 @@ func (s *Shell) findText(text string, forward bool) {
 }
 
 func (s *Shell) stopFind() {
+	s.finding = false
 	if c := s.ready(); c != nil {
 		c.StopFinding(true)
 	}

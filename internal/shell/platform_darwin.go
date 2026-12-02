@@ -7,6 +7,7 @@ package shell
 #cgo LDFLAGS: -framework AppKit -framework ApplicationServices
 #import <AppKit/AppKit.h>
 #import <ApplicationServices/ApplicationServices.h>
+#include <stdlib.h>
 
 static void m82_cursor(double *x, double *y) {
 	CGEventRef e = CGEventCreate(NULL);
@@ -37,6 +38,12 @@ static void m82_key_main(void) {
 	}
 }
 
+static void m82_clipboard(const char *s) {
+	NSPasteboard *p = NSPasteboard.generalPasteboard;
+	[p clearContents];
+	[p setString:[NSString stringWithUTF8String:s] forType:NSPasteboardTypeString];
+}
+
 static int m82_dark(void) {
 	NSAppearance *a = NSApp ? NSApp.effectiveAppearance : [NSAppearance currentDrawingAppearance];
 	NSAppearanceName n = [a bestMatchFromAppearancesWithNames:@[NSAppearanceNameAqua, NSAppearanceNameDarkAqua]];
@@ -44,6 +51,14 @@ static int m82_dark(void) {
 }
 */
 import "C"
+
+import "unsafe"
+
+func setClipboard(text string) {
+	cs := C.CString(text)
+	defer C.free(unsafe.Pointer(cs))
+	C.m82_clipboard(cs)
+}
 
 func cursor() (int32, int32, bool) {
 	var x, y C.double

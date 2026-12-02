@@ -25,6 +25,13 @@ func (e Engine) Query(q string) string {
 	return "https://www.google.com/search?q=" + v
 }
 
+func (e Engine) Name() string {
+	if e == DuckDuckGo {
+		return "DuckDuckGo"
+	}
+	return "Google"
+}
+
 func (e Engine) Home() string {
 	if e == DuckDuckGo {
 		return "https://duckduckgo.com/"

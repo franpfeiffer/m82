@@ -15,3 +15,5 @@ func keyChild(width, height int32) bool {
 }
 
 func keyMain() {}
+
+func setClipboard(text string) {}

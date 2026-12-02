@@ -4,6 +4,7 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"unicode"
 )
 
 const historyLimit = 5000
@@ -64,23 +65,25 @@ func (h *History) Search(q string, n int) []Visit {
 	}
 	now := time.Now().Unix()
 	type scored struct {
-		v     *Visit
-		score float64
+		v      *Visit
+		prefix bool
+		score  float64
 	}
 	var hits []scored
 	for _, v := range h.visits {
-		url, title := strings.ToLower(v.URL), strings.ToLower(v.Title)
-		if !strings.Contains(url, q) && !strings.Contains(title, q) {
+		url := bare(v.URL)
+		if !matches(url, q) && !matches(strings.ToLower(v.Title), q) {
 			continue
 		}
 		age := float64(now-v.Last) / 86400
-		score := float64(v.Count) / (1 + age/7)
-		if strings.HasPrefix(strings.TrimPrefix(strings.TrimPrefix(url, "https://"), "www."), q) {
-			score *= 4
-		}
-		hits = append(hits, scored{v, score})
+		hits = append(hits, scored{v, strings.HasPrefix(url, q), float64(v.Count) / (1 + age/7)})
 	}
-	sort.Slice(hits, func(i, j int) bool { return hits[i].score > hits[j].score })
+	sort.Slice(hits, func(i, j int) bool {
+		if hits[i].prefix != hits[j].prefix {
+			return hits[i].prefix
+		}
+		return hits[i].score > hits[j].score
+	})
 	if len(hits) > n {
 		hits = hits[:n]
 	}
@@ -89,6 +92,60 @@ func (h *History) Search(q string, n int) []Visit {
 		out[i] = *s.v
 	}
 	return out
+}
+
+func (h *History) Complete(q string) string {
+	q = strings.ToLower(strings.TrimSpace(q))
+	if q == "" || strings.ContainsAny(q, " ") || strings.Contains(q, "://") {
+		return ""
+	}
+	now := time.Now().Unix()
+	weight := map[string]float64{}
+	for _, v := range h.visits {
+		rest := bare(v.URL)
+		if !strings.HasPrefix(rest, q) {
+			continue
+		}
+		host, _, _ := strings.Cut(rest, "/")
+		cand := host
+		if len(q) > len(host) {
+			cand = strings.TrimSuffix(rest, "/")
+		}
+		age := float64(now-v.Last) / 86400
+		weight[cand] += float64(v.Count) / (1 + age/7)
+	}
+	best, top := "", 0.0
+	for cand, w := range weight {
+		if w > top || w == top && len(cand) < len(best) {
+			best, top = cand, w
+		}
+	}
+	return best
+}
+
+func matches(s, q string) bool {
+	if len(q) >= 3 {
+		return strings.Contains(s, q)
+	}
+	for i := 0; ; {
+		j := strings.Index(s[i:], q)
+		if j < 0 {
+			return false
+		}
+		i += j
+		if i == 0 || !unicode.IsLetter(rune(s[i-1])) && !unicode.IsDigit(rune(s[i-1])) {
+			return true
+		}
+		i++
+	}
+}
+
+func bare(url string) string {
+	rest := strings.ToLower(url)
+	for _, p := range []string{"https://", "http://", "www."} {
+		rest = strings.TrimPrefix(rest, p)
+	}
+	return rest
 }
 
 func (h *History) Flush() error {

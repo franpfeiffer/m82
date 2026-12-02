@@ -103,6 +103,15 @@ func (u *uiView) emit(name string, data any) {
 	pm.Release()
 }
 
+func (u *uiView) owns(browser cef.ICefBrowser) bool {
+	return owns(u.chromium, browser)
+}
+
+func owns(c cef.IChromium_150, browser cef.ICefBrowser) bool {
+	b := c.Browser()
+	return b != nil && browser != nil && b.IsValid() && b.GetIdentifier() == browser.GetIdentifier()
+}
+
 func (u *uiView) focus() {
 	u.view.RequestFocus()
 	u.chromium.SetFocus(true)

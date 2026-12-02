@@ -20,9 +20,10 @@ type item struct {
 }
 
 type results struct {
-	Seq   int    `json:"seq"`
-	Items []item `json:"items"`
-	More  bool   `json:"more"`
+	Seq      int    `json:"seq"`
+	Items    []item `json:"items"`
+	More     bool   `json:"more"`
+	Complete string `json:"complete,omitempty"`
 }
 
 var pages = []item{
@@ -64,6 +65,10 @@ func (s *Shell) closePalette(refocus bool) {
 	s.paletteOpen = false
 	s.place()
 	keyMain()
+	if refocus && len(s.tabs) == 0 {
+		s.open(s.settings.Engine.Home(), true)
+		return
+	}
 	if refocus {
 		s.focusContent()
 	}
@@ -127,7 +132,7 @@ func (s *Shell) query(seq int, text string) {
 		}
 	}
 	engine := s.settings.Engine
-	s.palette.emit("results", results{Seq: seq, Items: items, More: q != ""})
+	s.palette.emit("results", results{Seq: seq, Items: items, More: q != "", Complete: s.history.Complete(text)})
 	if q == "" {
 		return
 	}
@@ -220,6 +225,11 @@ func (s *Shell) onSidebar(m message) {
 		s.stopFind()
 	case "content":
 		s.focusContent()
+	}
+	switch m.Op {
+	case "ready", "palette", "find", "findStop", "content":
+	default:
+		s.settle()
 	}
 }
 

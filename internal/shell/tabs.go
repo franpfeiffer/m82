@@ -153,8 +153,9 @@ func (s *Shell) newView(url string, chrome bool) (cef.IChromium_150, cef.ICEFBro
 	})
 
 	c.SetOnPreKeyEvent(s.onPreKey)
+	s.contextMenu(c)
 	c.SetOnAddressChange(func(sender lcl.IObject, browser cef.ICefBrowser, frame cef.ICefFrame, url string) {
-		if !frame.IsMain() {
+		if !frame.IsMain() || !owns(c, browser) {
 			return
 		}
 		later(func() {
@@ -165,6 +166,9 @@ func (s *Shell) newView(url string, chrome bool) (cef.IChromium_150, cef.ICEFBro
 		})
 	})
 	c.SetOnTitleChange(func(sender lcl.IObject, browser cef.ICefBrowser, title string) {
+		if !owns(c, browser) {
+			return
+		}
 		later(func() {
 			t := s.tabOf(c)
 			if t == nil || title == "about:blank" {
@@ -179,7 +183,7 @@ func (s *Shell) newView(url string, chrome bool) (cef.IChromium_150, cef.ICEFBro
 		})
 	})
 	c.SetOnFavIconUrlChange(func(sender lcl.IObject, browser cef.ICefBrowser, urls lcl.IStrings) {
-		if urls.Count() == 0 {
+		if urls.Count() == 0 || !owns(c, browser) {
 			return
 		}
 		icon := urls.Strings(0)
@@ -191,6 +195,9 @@ func (s *Shell) newView(url string, chrome bool) (cef.IChromium_150, cef.ICEFBro
 		})
 	})
 	c.SetOnLoadingStateChange(func(sender lcl.IObject, browser cef.ICefBrowser, loading, back, forward bool) {
+		if !owns(c, browser) {
+			return
+		}
 		later(func() {
 			t := s.tabOf(c)
 			if t == nil {
@@ -217,9 +224,7 @@ func (s *Shell) newView(url string, chrome bool) (cef.IChromium_150, cef.ICEFBro
 	c.SetOnOpenUrlFromTab(func(sender lcl.IObject, browser cef.ICefBrowser, frame cef.ICefFrame, url string, d cefTypes.TCefWindowOpenDisposition, gesture bool, result *bool) {
 		*result = route(url, d)
 	})
-	c.SetOnBeforePopup(func(sender lcl.IObject, browser cef.ICefBrowser, frame cef.ICefFrame, id int32, url, name string, d cefTypes.TCefWindowOpenDisposition, gesture bool, features cef.TCefPopupFeatures, info *cef.TCefWindowInfo, client *cef.IEngClient, settings *cef.TCefBrowserSettings, extra *cef.ICefDictionaryValue, noJS *bool, result *bool) {
-		*result = route(url, d)
-	})
+	onBeforePopup(c, route)
 	c.SetOnFindResult(func(sender lcl.IObject, browser cef.ICefBrowser, id, count int32, rect cef.TCefRect, ordinal int32, final bool) {
 		later(func() {
 			if t := s.tabOf(c); t != nil && t == s.active {
@@ -228,7 +233,7 @@ func (s *Shell) newView(url string, chrome bool) (cef.IChromium_150, cef.ICEFBro
 		})
 	})
 	c.SetOnClose(func(sender lcl.IObject, browser cef.ICefBrowser, action *cefTypes.TCefCloseBrowserAction) {
-		if chrome || s.closing {
+		if chrome || s.closing || !owns(c, browser) {
 			*action = cefTypes.CbaClose
 			return
 		}
@@ -364,7 +369,20 @@ func (s *Shell) ready() cef.IChromium_150 {
 	return s.active.chromium
 }
 
+func (s *Shell) popup(browser cef.ICefBrowser) bool {
+	if s.side.owns(browser) || s.palette.owns(browser) || owns(s.chromeC, browser) {
+		return false
+	}
+	for _, t := range s.tabs {
+		if t.chromium != nil && owns(t.chromium, browser) {
+			return false
+		}
+	}
+	return true
+}
+
 func (s *Shell) focusContent() {
+	keyMain()
 	if s.active != nil && s.active.view != nil {
 		s.active.view.RequestFocus()
 		if s.active.chromium.Initialized() {
