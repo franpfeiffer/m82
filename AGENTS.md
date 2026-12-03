@@ -1,0 +1,24 @@
+# m82 for agents
+
+m82 is a Chromium browser written in Go with a Zen-style UI. It uses CEF 150 through energy (`github.com/energye/energy/v3`). Tabs are vertical on the right, there's a command bar, no title bar, a native macOS menu bar, and folder sync. Releases go to Homebrew (macOS, Linux) and Scoop (Windows).
+
+Read before working:
+
+- [docs/agents/architecture.md](docs/agents/architecture.md): packages, how the shell, UI views and tabs fit together
+- [docs/agents/testing.md](docs/agents/testing.md): build and test commands, driving a scratch instance safely
+- [docs/agents/gotchas.md](docs/agents/gotchas.md): energy/CEF traps that crash the app silently
+- [docs/agents/formats.md](docs/agents/formats.md): import formats (Zen, Firefox, Chromium, Arc, Safari) and the sync format
+- [docs/agents/release.md](docs/agents/release.md): tags, CI, signing, manifests
+
+## Rules
+
+- No comments in code and no filler. Keep code terse and match the surrounding style.
+- The build tag `CEF150` is required. Use `make vet` and `make test`; plain `go vet ./...` fails with `undefined: cef.IChromium_150`.
+- After touching platform files, also run `GOOS=windows GOARCH=amd64 go vet -tags CEF150 ./internal/...` and the same with `GOOS=linux`.
+- Never use the user's real profile or real browser data (m82, Zen, Chrome, Safari, ...). Run m82 with `M82_PROFILE` pointing at a scratch directory, and test importers with synthetic fixtures.
+- The user runs `bin/m82.app` daily. Never rebuild over it or kill it while testing. See testing.md for the test-copy workflow.
+- Never read, print or commit signing material: `.p8`, `.p12`, keys, passwords, `~/.m82-signing/`.
+- Commit only when asked. Never add a `Co-Authored-By` line.
+- The user creates and pushes tags unless they ask you to. Ask before deleting or re-pushing a tag.
+- The logo is original (`assets/icon-scope.svg`). Don't use Call of Duty or Activision artwork.
+- Streaming DRM (Widevine) and proprietary codecs (H.264/AAC) are intentionally absent. The prebuilt CEF minimal build has neither, and the user won't pay for castLabs or trade performance for them.

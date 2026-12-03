@@ -1,0 +1,54 @@
+# Testing
+
+## Static checks and unit tests
+
+```
+make vet
+make test
+GOOS=windows GOARCH=amd64 go vet -tags CEF150 ./internal/...
+GOOS=linux GOARCH=amd64 go vet -tags CEF150 ./internal/...
+```
+
+The linker warning `built for newer 'macOS' version (13.0) than being linked (12.0)` is harmless.
+
+Importer tests build their own fixtures:
+- sqlite databases created with the `sqlite3` CLI
+- real AES-CBC/GCM encryption
+- synthetic SNSS, mozlz4 and binarycookies files
+
+Never point a test at a real browser profile.
+
+## Running a scratch instance
+
+The user's daily copy is `bin/m82.app`, running on their real profile. Leave it alone. Build a separate copy:
+
+```
+T=$SCRATCH/t82
+mkdir -p "$T" && ditto bin/m82.app "$T/m82.app"
+go build -tags CEF150 -ldflags "-X main.keychain=mock" -o "$T/m82.app/Contents/MacOS/m82" .
+codesign -f -s - "$T/m82.app"
+M82_PROFILE="$SCRATCH/profile" M82_DEBUG_PORT=9333 "$T/m82.app/Contents/MacOS/m82" > "$SCRATCH/run.log" 2>&1 &
+```
+
+If `bin/m82.app` doesn't exist yet, run `make runtime` and `./scripts/bundle-macos.sh` once, then do the steps above.
+
+- The log lines `NOTREACHED Observers can only be added once` and signature-validation warnings appear on every launch. Ignore them.
+- Run two instances one after another, not at the same time (for example sync device A, then device B). Concurrent instances are unreliable.
+- Only kill processes by the test copy's pid or path, never by name. A name match would also hit the user's m82.
+
+## Driving it
+
+`scripts/cdp.py` talks to the DevTools port:
+
+```
+python3 -I scripts/cdp.py 9333 sidebar 'JSON.stringify(state)'
+python3 -I scripts/cdp.py 9333 palette 'document.getElementById("q").value'
+python3 -I scripts/cdp.py 9333 example.com 'document.title'
+python3 -I scripts/cdp.py 9333 example.com -m Network.getAllCookies
+```
+
+- The target is `sidebar`, `palette`, or a substring of a tab URL.
+- Promises come back as `{}`. Store the result in `window.__x` from one call and read it in a second call.
+- Keystrokes and clicks: send them only to the test instance's pid, and first check that the frontmost app is the test copy. A stray ⌘W or ⌘Q once closed the user's real browser.
+- Screenshots: overlays and menus are child windows, so `screencapture -l <window>` misses them. Get the bounds from `CGWindowListCopyWindowInfo` and use `screencapture -R x,y,w,h`.
+- CGEvent clicks do reach native NSMenus.
