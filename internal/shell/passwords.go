@@ -29,6 +29,7 @@ func (s *Shell) handlePasswords(c cef.IChromium_150) {
 		u := frame.GetUrl()
 		if site := siteOf(u); len(site) > 7 && (site[:7] == "http://" || site[:8] == "https://") {
 			frame.ExecuteJavaScript(s.captureJS, u, 0)
+			frame.ExecuteJavaScript(s.glanceJS, u, 0)
 		}
 	})
 	c.SetOnProcessMessageReceived(func(sender lcl.IObject, browser cef.ICefBrowser, frame cef.ICefFrame, src cefTypes.TCefProcessId, msg cef.ICefProcessMessage, handled *bool) {
@@ -46,13 +47,16 @@ func (s *Shell) handlePasswords(c cef.IChromium_150) {
 			later(func() { s.captured(c, origin, m.User, m.Pass) })
 		case "fill":
 			s.fill(frame, origin)
+		case "glance":
+			url := m.URL
+			later(func() { s.openGlance(s.tabOf(c), url) })
 		}
 	})
 }
 
 func (s *Shell) captured(c cef.IChromium_150, origin, user, pass string) {
 	t := s.tabOf(c)
-	if t == nil || origin == "" {
+	if t == nil || t.Private || origin == "" {
 		return
 	}
 	if pass == "" {

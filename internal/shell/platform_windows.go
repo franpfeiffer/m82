@@ -66,3 +66,11 @@ func setClipboard(text string) {
 		globalFree.Call(h)
 	}
 }
+
+func defaultBrowser() (supported, current bool) {
+	return true, false
+}
+
+func makeDefaultBrowser() {
+	openPath("ms-settings:defaultapps", false)
+}

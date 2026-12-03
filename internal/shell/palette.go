@@ -14,10 +14,11 @@ import (
 )
 
 type item struct {
-	Kind  string `json:"kind"`
-	Title string `json:"title"`
-	URL   string `json:"url"`
-	ID    int    `json:"id,omitempty"`
+	Kind   string `json:"kind"`
+	Title  string `json:"title"`
+	URL    string `json:"url"`
+	ID     int    `json:"id,omitempty"`
+	Action string `json:"action,omitempty"`
 }
 
 type results struct {
@@ -41,6 +42,7 @@ var client = &http.Client{Timeout: 1500 * time.Millisecond}
 
 func (s *Shell) openPalette(mode string) {
 	s.closeExtension()
+	s.closeGlance()
 	s.paletteMode = mode
 	s.paletteOpen = true
 	s.peeking = false
@@ -103,6 +105,9 @@ func (s *Shell) onPalette(m message) {
 		if t := s.find(m.ID); t != nil {
 			s.activate(t)
 		}
+	case "command":
+		s.closePalette(true)
+		s.command(m.Text)
 	case "close":
 		s.closePalette(true)
 	}
@@ -127,6 +132,7 @@ func (s *Shell) query(seq int, text string) {
 				items = append(items, b)
 			}
 		}
+		items = append(items, s.commandItems(q)...)
 		for _, p := range pages {
 			if strings.Contains(strings.ToLower(p.Title), q) || strings.HasPrefix(p.URL, q) {
 				items = append(items, p)
@@ -218,6 +224,8 @@ func (s *Shell) onSidebar(m message) {
 		s.onDownload(m.Mode, m.Download)
 	case "permission":
 		s.answerPrompt(m.ID, m.Allow)
+	case "notice":
+		s.onNotice(m.ID, m.Allow)
 	case "savePassword":
 		s.answerSave(m.ID, m.Mode)
 	case "palette":
@@ -274,6 +282,26 @@ func (s *Shell) onSidebar(m message) {
 		if t := s.find(m.ID); t != nil {
 			s.open(t.URL, true)
 		}
+	case "newFolder":
+		if t := s.find(m.ID); t != nil {
+			s.newFolder(t)
+		}
+	case "addToFolder":
+		if t := s.find(m.ID); t != nil {
+			s.addToFolder(t, m.To)
+		}
+	case "leaveFolder":
+		if t := s.find(m.ID); t != nil {
+			s.leaveFolder(t)
+		}
+	case "renameFolder":
+		s.renameFolder(m.ID, m.Text)
+	case "toggleFolder":
+		s.toggleFolder(m.ID)
+	case "ungroup":
+		s.ungroup(m.ID)
+	case "closeFolder":
+		s.closeFolder(m.ID)
 	case "moveSpace":
 		if t := s.find(m.ID); t != nil {
 			s.moveToSpace(t, m.To)

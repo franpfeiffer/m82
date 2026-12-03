@@ -40,3 +40,9 @@ func setClipboard(text string) {
 		}
 	}
 }
+
+func defaultBrowser() (supported, current bool) {
+	return false, false
+}
+
+func makeDefaultBrowser() {}

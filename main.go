@@ -18,7 +18,10 @@ import (
 //go:embed ui
 var ui embed.FS
 
-var keychain string
+var (
+	keychain string
+	version  string
+)
 
 func init() {
 	runtime.LockOSThread()
@@ -28,6 +31,7 @@ func main() {
 	paths := locateRuntime()
 	if mainProcess() {
 		prepareApplication()
+		shell.Listen(os.Args[1:])
 	}
 	st, err := store.Open()
 	if err != nil {
@@ -73,7 +77,7 @@ func main() {
 
 	switch {
 	case app.IsMainProcess():
-		sh := shell.New(st, ui, app.QuitMessageLoop)
+		sh := shell.New(st, ui, app.QuitMessageLoop, version)
 		app.SetOnContextInitializedEvent(sh.Start)
 		if app.StartMainProcess() {
 			app.RunMessageLoop()

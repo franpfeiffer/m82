@@ -24,6 +24,8 @@ type Tab struct {
 	Audible bool
 	Muted   bool
 	Space   int
+	Folder  int
+	Private bool
 
 	loginUser string
 
@@ -47,6 +49,8 @@ type tabState struct {
 	Audible bool   `json:"audible"`
 	Muted   bool   `json:"muted"`
 	Space   int    `json:"space"`
+	Folder  int    `json:"folder"`
+	Private bool   `json:"private"`
 	Split   bool   `json:"split"`
 }
 
@@ -61,7 +65,9 @@ type state struct {
 	Prompt     *promptState      `json:"prompt,omitempty"`
 	Save       *savePrompt       `json:"save,omitempty"`
 	Spaces     []store.Workspace `json:"spaces"`
+	Folders    []store.Folder    `json:"folders"`
 	Space      int               `json:"space"`
+	Notices    []*notice         `json:"notices"`
 	Collapsed  bool              `json:"collapsed"`
 	Peeking    bool              `json:"peeking"`
 }
@@ -70,6 +76,7 @@ func (s *Shell) restore() {
 	sess := s.store.LoadSession()
 	s.closed = sess.Closed
 	s.spaces = sess.Workspaces
+	s.folders = sess.Folders
 	if len(s.spaces) == 0 {
 		s.spaces = []store.Workspace{{ID: 1, Name: "Home"}}
 	}
@@ -77,6 +84,7 @@ func (s *Shell) restore() {
 	if s.spaceIndex(sess.Workspace) >= 0 {
 		s.space = sess.Workspace
 	}
+	s.lastNormal = s.space
 	for _, st := range sess.Tabs {
 		t := s.newTab(st.URL, st.Title, st.Pinned)
 		if s.spaceIndex(st.Workspace) >= 0 {
@@ -84,6 +92,7 @@ func (s *Shell) restore() {
 		} else {
 			t.Space = s.spaces[0].ID
 		}
+		t.Folder = st.Folder
 		s.tabs = append(s.tabs, t)
 	}
 	if len(s.tabs) == 0 {
@@ -95,7 +104,7 @@ func (s *Shell) restore() {
 
 func (s *Shell) newTab(url, title string, pinned bool) *Tab {
 	s.nextID++
-	return &Tab{ID: s.nextID, URL: url, Title: title, Pinned: pinned, Space: s.space, Chrome: chromePage(url) && s.chromeTab() == nil}
+	return &Tab{ID: s.nextID, URL: url, Title: title, Pinned: pinned, Space: s.space, Private: s.space == privateSpace, Chrome: chromePage(url) && s.chromeTab() == nil}
 }
 
 func chromePage(raw string) bool {
@@ -116,6 +125,9 @@ func (s *Shell) chromeTab() *Tab {
 }
 
 func (s *Shell) open(url string, focus bool) *Tab {
+	if chromePage(url) && s.space == privateSpace && s.lastNormal != 0 {
+		s.space = s.lastNormal
+	}
 	if chromePage(url) {
 		if t := s.chromeTab(); t != nil {
 			t.URL = url
@@ -131,6 +143,11 @@ func (s *Shell) open(url string, focus bool) *Tab {
 	i := len(s.tabs)
 	if s.active != nil {
 		i = s.index(s.active) + 1
+		if f := s.active.Folder; f != 0 {
+			for i < len(s.tabs) && s.tabs[i].Folder == f {
+				i++
+			}
+		}
 	}
 	s.tabs = append(s.tabs, nil)
 	copy(s.tabs[i+1:], s.tabs[i:])
@@ -149,6 +166,7 @@ func (s *Shell) activate(t *Tab) {
 	if s.inPair(t) {
 		show = []*Tab{s.pair[0], s.pair[1]}
 	}
+	s.closeGlance()
 	s.hide(show)
 	if s.active != nil && s.active != t {
 		s.previous = s.active
@@ -190,7 +208,14 @@ func (s *Shell) tabOf(c cef.IChromium_150) *Tab {
 	return nil
 }
 
-func (s *Shell) newView(url string, chrome bool) (cef.IChromium_150, cef.ICEFBrowserViewComponent_150) {
+func (s *Shell) newView(url string, chrome bool, ctx cef.ICefRequestContext) (cef.IChromium_150, cef.ICEFBrowserViewComponent_150) {
+	var v cef.ICEFBrowserViewComponent_150
+	c, v := s.makeView(url, chrome, ctx, func() { s.content.RemoveChildView(v.BrowserView()) })
+	s.content.AddChildView(v.BrowserView())
+	return c, v
+}
+
+func (s *Shell) makeView(url string, chrome bool, ctx cef.ICefRequestContext, detach func()) (cef.IChromium_150, cef.ICEFBrowserViewComponent_150) {
 	c := cef.NewChromium(s.owner)
 	v := cef.NewBrowserViewComponent(s.owner)
 
@@ -232,11 +257,15 @@ func (s *Shell) newView(url string, chrome bool) (cef.IChromium_150, cef.ICEFBro
 		if owns(c, browser) {
 			later(func() {
 				s.closeExtension()
+				if s.glanceOf(c) == nil {
+					s.closeGlance()
+				}
 				s.focused(c)
 			})
 		}
 	})
 	s.contextMenu(c)
+	s.blockAds(c)
 	s.trackDownloads(c)
 	s.handlePermissions(c)
 	s.handlePasswords(c)
@@ -249,6 +278,9 @@ func (s *Shell) newView(url string, chrome bool) (cef.IChromium_150, cef.ICEFBro
 				s.dropTabPrompts(t, siteOf(url))
 				t.URL = url
 				s.changed()
+			} else if g := s.glanceOf(c); g != nil {
+				g.url = url
+				s.glanceBar()
 			}
 		})
 	})
@@ -258,12 +290,18 @@ func (s *Shell) newView(url string, chrome bool) (cef.IChromium_150, cef.ICEFBro
 		}
 		later(func() {
 			t := s.tabOf(c)
+			if g := s.glanceOf(c); g != nil {
+				g.title = title
+				s.glanceBar()
+			}
 			if t == nil || title == "about:blank" {
 				return
 			}
 			t.Title = title
-			s.history.Title(t.URL, title)
-			s.marks.Title(t.URL, title)
+			if !t.Private {
+				s.history.Title(t.URL, title)
+				s.marks.Title(t.URL, title)
+			}
 			if t == s.active {
 				s.win.SetTitle(title)
 			}
@@ -292,7 +330,7 @@ func (s *Shell) newView(url string, chrome bool) (cef.IChromium_150, cef.ICEFBro
 				return
 			}
 			t.Loading = loading
-			if !loading {
+			if !loading && !t.Private {
 				s.history.Add(t.URL, t.Title)
 			}
 			s.push()
@@ -341,16 +379,15 @@ func (s *Shell) newView(url string, chrome bool) (cef.IChromium_150, cef.ICEFBro
 		audible(browser, false)
 	})
 	c.SetOnClose(func(sender lcl.IObject, browser cef.ICefBrowser, action *cefTypes.TCefCloseBrowserAction) {
-		if chrome || s.closing || !owns(c, browser) {
+		if chrome || s.closing || !owns(c, browser) || detach == nil {
 			*action = cefTypes.CbaClose
 			return
 		}
 		*action = cefTypes.CbaDelay
-		later(func() { s.content.RemoveChildView(v.BrowserView()) })
+		later(detach)
 	})
 
-	c.CreateBrowserWithStrBVComponentRContextDValue(url, v, nil, nil)
-	s.content.AddChildView(v.BrowserView())
+	c.CreateBrowserWithStrBVComponentRContextDValue(url, v, ctx, nil)
 	return c, v
 }
 
@@ -360,7 +397,7 @@ func (s *Shell) wake(t *Tab, visible bool) {
 		t.chromium, t.view = s.chromeC, s.chromeV
 		t.chromium.LoadURLWithStrFrame(t.URL, t.chromium.Browser().GetMainFrame())
 	} else {
-		t.chromium, t.view = s.newView(t.URL, false)
+		t.chromium, t.view = s.newView(t.URL, false, s.contextFor(t))
 		if t.Muted {
 			t.chromium.SetAudioMuted(true)
 		}
@@ -412,16 +449,24 @@ func (s *Shell) close(t *Tab) {
 		s.previous = nil
 	}
 	s.drop(t)
-	s.closed = append(s.closed, store.SavedTab{URL: t.URL, Title: t.Title, Pinned: t.Pinned})
-	if len(s.closed) > maxClosed {
-		s.closed = s.closed[1:]
+	if !t.Private {
+		s.closed = append(s.closed, store.SavedTab{URL: t.URL, Title: t.Title, Pinned: t.Pinned})
+		if len(s.closed) > maxClosed {
+			s.closed = s.closed[1:]
+		}
 	}
 	s.tabs = append(s.tabs[:i], s.tabs[i+1:]...)
 	if s.active != t {
+		if t.Private {
+			s.endPrivate()
+		}
 		s.changed()
 		return
 	}
 	s.active = nil
+	if t.Private && s.endPrivate() {
+		return
+	}
 	if partner != nil {
 		s.activate(partner)
 		return
@@ -477,9 +522,11 @@ func (s *Shell) move(from, to int) {
 	if from < 0 || from >= len(s.tabs) || to < 0 || to >= len(s.tabs) || from == to {
 		return
 	}
-	t := s.tabs[from]
-	s.tabs = append(s.tabs[:from], s.tabs[from+1:]...)
-	s.tabs = append(s.tabs[:to], append([]*Tab{t}, s.tabs[to:]...)...)
+	t, target := s.tabs[from], s.tabs[to]
+	if !t.Pinned && !target.Pinned && t.Space == target.Space {
+		t.Folder = target.Folder
+	}
+	s.shift(from, to)
 	s.changed()
 }
 
@@ -564,7 +611,7 @@ func (s *Shell) docked() {
 }
 
 func (s *Shell) popup(browser cef.ICefBrowser) bool {
-	if s.side.owns(browser) || s.palette.owns(browser) || owns(s.chromeC, browser) || s.ownsExtension(browser) {
+	if s.side.owns(browser) || s.palette.owns(browser) || owns(s.chromeC, browser) || s.ownsExtension(browser) || s.ownsGlance(browser) {
 		return false
 	}
 	for _, t := range s.tabs {
@@ -589,17 +636,34 @@ func (s *Shell) changed() {
 	if s.closing {
 		return
 	}
+	s.pruneFolders()
 	s.save()
 	s.push()
 }
 
 func (s *Shell) save() {
-	sess := store.Session{Tabs: make([]store.SavedTab, len(s.tabs)), Closed: s.closed, Workspaces: s.spaces, Workspace: s.space}
-	for i, t := range s.tabs {
-		sess.Tabs[i] = store.SavedTab{URL: t.URL, Title: t.Title, Pinned: t.Pinned, Workspace: t.Space}
-		if t == s.active {
-			sess.Active = i
+	sess := store.Session{Closed: s.closed, Workspace: s.space}
+	if s.space == privateSpace {
+		sess.Workspace = s.lastNormal
+	}
+	for _, w := range s.spaces {
+		if !w.Private {
+			sess.Workspaces = append(sess.Workspaces, w)
 		}
+	}
+	for _, f := range s.folders {
+		if f.Space != privateSpace {
+			sess.Folders = append(sess.Folders, f)
+		}
+	}
+	for _, t := range s.tabs {
+		if t.Private {
+			continue
+		}
+		if t == s.active {
+			sess.Active = len(sess.Tabs)
+		}
+		sess.Tabs = append(sess.Tabs, store.SavedTab{URL: t.URL, Title: t.Title, Pinned: t.Pinned, Workspace: t.Space, Folder: t.Folder})
 	}
 	_ = s.store.SaveSession(sess)
 }
@@ -616,10 +680,12 @@ func (s *Shell) push() {
 		Prompt:    s.currentPrompt(),
 		Save:      s.currentSave(),
 		Spaces:    s.spaces,
+		Folders:   s.folders,
 		Space:     s.space,
+		Notices:   s.notices,
 	}
 	for i, t := range s.tabs {
-		st.Tabs[i] = tabState{ID: t.ID, URL: t.URL, Title: t.Title, Icon: t.Icon, Pinned: t.Pinned, Loading: t.Loading, Asleep: t.chromium == nil, Chrome: t.Chrome, Audible: t.Audible, Muted: t.Muted, Space: t.Space, Split: s.inPair(t)}
+		st.Tabs[i] = tabState{ID: t.ID, URL: t.URL, Title: t.Title, Icon: t.Icon, Pinned: t.Pinned, Loading: t.Loading, Asleep: t.chromium == nil, Chrome: t.Chrome, Audible: t.Audible, Muted: t.Muted, Space: t.Space, Folder: t.Folder, Private: t.Private, Split: s.inPair(t)}
 	}
 	if c := s.ready(); c != nil {
 		st.Active = s.active.ID

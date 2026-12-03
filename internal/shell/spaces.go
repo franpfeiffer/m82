@@ -40,6 +40,9 @@ func (s *Shell) switchSpace(id int) {
 	if id == s.space && s.active != nil {
 		return
 	}
+	if id != privateSpace {
+		s.lastNormal = id
+	}
 	s.space = id
 	if t := s.lastActive[id]; t != nil && s.index(t) >= 0 && s.inSpace(t) {
 		s.activate(t)
@@ -87,6 +90,10 @@ func (s *Shell) renameSpace(id int, name string) {
 }
 
 func (s *Shell) deleteSpace(id int) {
+	if id == privateSpace {
+		s.closePrivate()
+		return
+	}
 	i := s.spaceIndex(id)
 	if i < 0 || len(s.spaces) < 2 {
 		return
@@ -108,6 +115,9 @@ func (s *Shell) deleteSpace(id int) {
 }
 
 func (s *Shell) togglePin(t *Tab) {
+	if t.Private {
+		return
+	}
 	t.Pinned = !t.Pinned
 	if !t.Pinned {
 		t.Space = s.space
@@ -116,7 +126,7 @@ func (s *Shell) togglePin(t *Tab) {
 }
 
 func (s *Shell) moveToSpace(t *Tab, id int) {
-	if s.spaceIndex(id) < 0 || t.Space == id && !t.Pinned {
+	if s.spaceIndex(id) < 0 || t.Space == id && !t.Pinned || t.Private != (id == privateSpace) {
 		return
 	}
 	if s.inPair(t) {

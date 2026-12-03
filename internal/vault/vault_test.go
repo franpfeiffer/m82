@@ -45,3 +45,21 @@ func TestVault(t *testing.T) {
 		t.Fatal("wrong key must fail to decrypt")
 	}
 }
+
+func TestImport(t *testing.T) {
+	v := Open(t.TempDir(), func() ([]byte, error) { return make([]byte, 32), nil })
+	if err := v.Save(Credential{Origin: "https://a.example", Username: "u", Password: "old"}); err != nil {
+		t.Fatal(err)
+	}
+	n, err := v.Import([]Credential{
+		{Origin: "https://a.example", Username: "u", Password: "new"},
+		{Origin: "https://b.example", Username: "w", Password: "pw"},
+	})
+	if err != nil || n != 1 {
+		t.Fatalf("Import = %d, %v", n, err)
+	}
+	got, _ := v.Lookup("https://a.example")
+	if len(got) != 1 || got[0].Password != "new" {
+		t.Fatalf("Lookup = %+v", got)
+	}
+}

@@ -75,4 +75,15 @@ if [[ "$os" == "darwin" ]]; then
     echo "cef: keychain service name not found exactly once, refusing to patch" >&2
     exit 1
   fi
+
+  stock=".org.chromium.Chromium.webauthn"
+  ours="Q76JT9NV5T.dev.m82.webauthnkeys"
+  occurrences() { { LC_ALL=C grep -ao "$1" "$framework" || true; } | wc -l | tr -d ' '; }
+  found="$(occurrences "$stock")"
+  if [[ "$found" == "2" ]]; then
+    perl -0777 -pi -e "s/\Q$stock\E/$ours/g" "$framework"
+  elif [[ "$found" != "0" || "$(occurrences "$ours")" != "2" ]]; then
+    echo "cef: webauthn keychain group not found exactly twice, refusing to patch" >&2
+    exit 1
+  fi
 fi

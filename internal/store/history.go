@@ -51,6 +51,28 @@ func (h *History) Add(url, title string) {
 	h.dirty = true
 }
 
+func (h *History) Import(list []Visit) int {
+	added := 0
+	for _, x := range list {
+		if x.URL == "" {
+			continue
+		}
+		v := h.visits[x.URL]
+		if v == nil {
+			v = &Visit{URL: x.URL}
+			h.visits[x.URL] = v
+			added++
+		}
+		if v.Title == "" {
+			v.Title = x.Title
+		}
+		v.Count += x.Count
+		v.Last = max(v.Last, x.Last)
+		h.dirty = true
+	}
+	return added
+}
+
 func (h *History) Title(url, title string) {
 	if v := h.visits[url]; v != nil && title != "" && v.Title != title {
 		v.Title = title
@@ -121,6 +143,34 @@ func (h *History) Complete(q string) string {
 		}
 	}
 	return best
+}
+
+func (h *History) Clear(since int64) []string {
+	seen := map[string]bool{}
+	var origins []string
+	for url, v := range h.visits {
+		if v.Last < since {
+			continue
+		}
+		if o := origin(url); o != "" && !seen[o] {
+			seen[o] = true
+			origins = append(origins, o)
+		}
+		delete(h.visits, url)
+		h.dirty = true
+	}
+	return origins
+}
+
+func origin(raw string) string {
+	scheme, rest, ok := strings.Cut(raw, "://")
+	if !ok || scheme != "http" && scheme != "https" {
+		return ""
+	}
+	host, _, _ := strings.Cut(rest, "/")
+	host, _, _ = strings.Cut(host, "?")
+	host, _, _ = strings.Cut(host, "#")
+	return scheme + "://" + host
 }
 
 func matches(s, q string) bool {

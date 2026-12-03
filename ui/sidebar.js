@@ -102,16 +102,88 @@ function row(t, index) {
   return li;
 }
 
+function folderGroup(f) {
+  const li = document.createElement("li");
+  li.className = "folder";
+  li.classList.toggle("collapsed", !!f.collapsed);
+  const head = document.createElement("div");
+  head.className = "head";
+  head.innerHTML = `<svg class="chev" viewBox="0 0 16 16"><path d="m6 4 4 4-4 4"/></svg>${folderIcon}`;
+  if (f.id === renamingFolder) {
+    const input = document.createElement("input");
+    input.value = f.name;
+    input.spellcheck = false;
+    const done = (keep) => {
+      if (renamingFolder !== f.id) return;
+      renamingFolder = 0;
+      if (keep) send("renameFolder", { id: f.id, text: input.value });
+      else render();
+    };
+    input.onkeydown = (e) => {
+      if (e.key === "Enter") done(true);
+      else if (e.key === "Escape") done(false);
+    };
+    input.onblur = () => done(true);
+    input.onclick = (e) => e.stopPropagation();
+    setTimeout(() => { input.focus(); input.select(); }, 0);
+    head.append(input);
+  } else {
+    const name = document.createElement("span");
+    name.className = "title";
+    name.textContent = f.name;
+    head.append(name);
+  }
+  const count = document.createElement("span");
+  count.className = "count";
+  head.append(count);
+  head.onclick = () => send("toggleFolder", { id: f.id });
+  head.ondblclick = (e) => { e.preventDefault(); renamingFolder = f.id; render(); };
+  head.oncontextmenu = (e) => { e.preventDefault(); folderMenu(f, e); };
+  head.ondragover = (e) => { if (dragFrom >= 0) { e.preventDefault(); head.classList.add("drop"); } };
+  head.ondragleave = () => head.classList.remove("drop");
+  head.ondrop = (e) => {
+    e.preventDefault();
+    head.classList.remove("drop");
+    const id = Number(e.dataTransfer.getData("text/m82-tab"));
+    dragFrom = -1;
+    if (id) send("addToFolder", { id, to: f.id });
+  };
+  const list = document.createElement("ul");
+  list.className = "children";
+  li.append(head, list);
+  return { el: li, list, count, n: 0 };
+}
+
+function folderMenu(f, e) {
+  showMenu([
+    { text: f.collapsed ? "Expand" : "Collapse", run: () => send("toggleFolder", { id: f.id }) },
+    { text: "Rename Folder", run: () => { renamingFolder = f.id; render(); } },
+    { text: "Ungroup Tabs", run: () => send("ungroup", { id: f.id }) },
+    "-",
+    { text: "Close All Tabs in Folder", run: () => send("closeFolder", { id: f.id }) },
+  ], e);
+}
+
 function render() {
   const pinned = document.createDocumentFragment();
   const normal = document.createDocumentFragment();
+  const folders = new Map((state.folders || []).map((f) => [f.id, f]));
+  const groups = new Map();
   state.tabs.forEach((t, i) => {
-    if (t.pinned) pinned.append(row(t, i));
-    else if (t.space === state.space) normal.append(row(t, i));
+    if (t.pinned) { pinned.append(row(t, i)); return; }
+    if (t.space !== state.space) return;
+    const f = t.folder && folders.get(t.folder);
+    if (!f) { normal.append(row(t, i)); return; }
+    let g = groups.get(f.id);
+    if (!g) { g = folderGroup(f); groups.set(f.id, g); normal.append(g.el); }
+    g.n++;
+    g.count.textContent = g.n;
+    if (!f.collapsed || t.id === state.active) g.list.append(row(t, i));
   });
   renderSpaces();
+  document.body.classList.toggle("private", state.space === -1);
   pinnedEl.replaceChildren(pinned);
-  tabsEl.replaceChildren(normal);
+  if (!(renamingFolder && tabsEl.querySelector(".folder input"))) tabsEl.replaceChildren(normal);
 
   $("#back").disabled = !state.canBack;
   $("#forward").disabled = !state.canForward;
@@ -143,6 +215,34 @@ function render() {
     $("#pwLater").onclick = () => send("savePassword", { id: sv.id, mode: "dismiss" });
     $("#pwNever").onclick = () => send("savePassword", { id: sv.id, mode: "never" });
   }
+  $("#notices").replaceChildren(...(state.notices || []).map((n) => {
+    const el = document.createElement("div");
+    el.className = "notice";
+    const head = document.createElement("div");
+    head.className = "head";
+    const text = document.createElement("span");
+    text.textContent = n.text;
+    const x = document.createElement("button");
+    x.className = "x";
+    x.title = "Dismiss";
+    x.innerHTML = closeIcon;
+    x.onclick = () => send("notice", { id: n.id, allow: false });
+    head.append(text, x);
+    el.append(head);
+    if (n.code) {
+      const code = document.createElement("code");
+      code.textContent = n.code;
+      el.append(code);
+    }
+    if (n.action) {
+      const b = document.createElement("button");
+      b.className = "act";
+      b.textContent = n.action;
+      b.onclick = () => send("notice", { id: n.id, allow: true });
+      el.append(b);
+    }
+    return el;
+  }));
   const zoom = $("#zoom");
   zoom.hidden = !state.zoom || state.zoom === 100;
   zoom.textContent = `${state.zoom}%`;
@@ -206,6 +306,7 @@ const spacesEl = $("#spaces");
 const menuEl = $("#menu");
 const plusIcon = '<svg viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></svg>';
 let renaming = 0;
+let renamingFolder = 0;
 
 function renderSpaces() {
   if (renaming && spacesEl.querySelector("input")) return;
@@ -230,12 +331,13 @@ function renderSpaces() {
     }
     const b = document.createElement("button");
     b.textContent = w.name;
-    b.title = `${w.name} (⌘⌥↑ ⌘⌥↓)`;
+    b.title = w.private ? "Private tabs aren't saved to history (⌘⇧N)" : `${w.name} (⌘⌥↑ ⌘⌥↓)`;
+    b.classList.toggle("private", !!w.private);
     b.setAttribute("aria-current", String(w.id === state.space));
     b.onclick = () => send("space", { id: w.id });
-    b.ondblclick = () => { renaming = w.id; render(); };
+    b.ondblclick = () => { if (!w.private) { renaming = w.id; render(); } };
     b.oncontextmenu = (e) => { e.preventDefault(); spaceMenu(w, e); };
-    b.ondragover = (e) => { if (dragFrom >= 0) { e.preventDefault(); b.classList.add("drop"); } };
+    b.ondragover = (e) => { if (dragFrom >= 0 && !w.private && !state.tabs[dragFrom]?.private) { e.preventDefault(); b.classList.add("drop"); } };
     b.ondragleave = () => b.classList.remove("drop");
     b.ondrop = (e) => {
       e.preventDefault();
@@ -275,14 +377,19 @@ function hideMenu() {
 }
 
 function tabMenu(t, e) {
-  const entries = [
-    { text: t.pinned ? "Unpin Tab" : "Pin Tab", run: () => send("pin", { id: t.id }) },
+  const entries = [];
+  if (!t.private) entries.push({ text: t.pinned ? "Unpin Tab" : "Pin Tab", run: () => send("pin", { id: t.id }) });
+  entries.push(
     { text: t.muted ? "Unmute Tab" : "Mute Tab", run: () => send("mute", { id: t.id }) },
     { text: "Duplicate Tab", run: () => send("duplicate", { id: t.id }) },
-  ];
+  );
+  const sameSpace = (state.folders || []).filter((f) => f.space === t.space && f.id !== t.folder);
+  if (t.folder) entries.push({ text: "Remove from Folder", run: () => send("leaveFolder", { id: t.id }) });
+  else entries.push({ text: "New Folder with Tab", run: () => send("newFolder", { id: t.id }) });
+  if (sameSpace.length && !t.pinned) sameSpace.forEach((f) => entries.push({ text: `Add to “${f.name}”`, run: () => send("addToFolder", { id: t.id, to: f.id }) }));
   if (t.split) entries.push({ text: "Exit Split View", run: () => send("unsplit") });
   else if (t.id !== state.active && state.active) entries.push({ text: "Split with Current Tab", run: () => send("split", { id: t.id }) });
-  const others = (state.spaces || []).filter((w) => t.pinned || w.id !== t.space);
+  const others = t.private ? [] : (state.spaces || []).filter((w) => !w.private && (t.pinned || w.id !== t.space));
   if (others.length) {
     entries.push("-", { label: "Move to" });
     others.forEach((w) => entries.push({ text: w.name, run: () => send("moveSpace", { id: t.id, to: w.id }) }));
@@ -292,6 +399,7 @@ function tabMenu(t, e) {
 }
 
 function spaceMenu(w, e) {
+  if (w.private) return showMenu([{ text: "Close All Private Tabs", run: () => send("deleteSpace", { id: w.id }) }], e);
   const entries = [{ text: "Rename", run: () => { renaming = w.id; render(); } }];
   if ((state.spaces || []).length > 1) entries.push({ text: "Delete Workspace", run: () => send("deleteSpace", { id: w.id }) });
   entries.push("-", { text: "New Workspace", run: () => send("newSpace") });
@@ -365,6 +473,7 @@ document.querySelectorAll("footer [data-page]").forEach((b) => {
       return b;
     }));
   });
+  window.ipc.on("renameFolder", (id) => { renamingFolder = id; render(); });
   window.ipc.on("find", () => openFind());
   window.ipc.on("findStep", (forward) => { if (findbar.hidden) openFind(); else findStep(forward); });
   window.ipc.on("findResult", (r) => {

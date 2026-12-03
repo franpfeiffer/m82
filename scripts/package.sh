@@ -8,7 +8,7 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 runtime="$root/runtime/$os-$arch"
 dist="$root/dist"
 name="m82-$version-$os-$arch"
-ldflags="-s -w"
+ldflags="-s -w -X main.version=$version"
 
 cd "$root"
 mkdir -p "$dist" bin

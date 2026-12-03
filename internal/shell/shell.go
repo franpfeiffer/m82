@@ -29,8 +29,14 @@ type Shell struct {
 
 	captureJS string
 	fillJS    string
+	glanceJS  string
 	ui        fs.FS
 	quit      func()
+	version   string
+
+	updateChecked time.Time
+	updateShown   bool
+	blocker       blocker
 
 	owner   lcl.IComponent
 	win     cef.ICEFWindowComponent_150
@@ -47,6 +53,10 @@ type Shell struct {
 	palette   *uiView
 	paletteOV cef.ICefOverlayController
 
+	glance      *glance
+	glanceUI    *uiView
+	glanceBarOV cef.ICefOverlayController
+
 	width, height int32
 	screenX       int32
 	screenY       int32
@@ -56,6 +66,10 @@ type Shell struct {
 
 	tabs         []*Tab
 	spaces       []store.Workspace
+	folders      []store.Folder
+	privateCtx   cef.ICefRequestContext
+	uiCtx        cef.ICefRequestContext
+	lastNormal   int
 	space        int
 	lastActive   map[int]*Tab
 	shown        []*Tab
@@ -64,6 +78,7 @@ type Shell struct {
 	downloads    []*download
 	prompts      []*prompt
 	saves        []*savePrompt
+	notices      []*notice
 	exts         []extension
 	extsSent     bool
 	ext          *extPopup
@@ -81,14 +96,16 @@ type Shell struct {
 	built        bool
 }
 
-func New(st *store.Store, ui fs.FS, quit func()) *Shell {
-	s := &Shell{store: st, settings: st.LoadSettings(), history: st.History(), perms: st.Permissions(), marks: st.Bookmarks(), vault: vault.Open(st.Dir, vault.SystemKey(st.Dir, st.MockKeychain)), ui: ui, quit: quit, paletteH: 64, cancels: map[uint32]bool{}, lastActive: map[int]*Tab{}}
+func New(st *store.Store, ui fs.FS, quit func(), version string) *Shell {
+	s := &Shell{version: version, store: st, settings: st.LoadSettings(), history: st.History(), perms: st.Permissions(), marks: st.Bookmarks(), vault: vault.Open(st.Dir, vault.SystemKey(st.Dir, st.MockKeychain)), ui: ui, quit: quit, paletteH: 64, cancels: map[uint32]bool{}, lastActive: map[int]*Tab{}}
 	s.captureJS, _ = readFile(ui, "ui/passwords.js")
 	s.fillJS, _ = readFile(ui, "ui/fill.js")
+	s.glanceJS, _ = readFile(ui, "ui/glance.js")
 	return s
 }
 
 func (s *Shell) Start() {
+	s.startBlocker()
 	s.owner = lcl.NewComponent(nil)
 	s.dark = systemDark()
 	s.win = cef.NewWindowComponent(s.owner)
@@ -122,7 +139,7 @@ func (s *Shell) Start() {
 func (s *Shell) build() {
 	s.win.SetTitle("m82")
 	s.layout()
-	s.chromeC, s.chromeV = s.newView("about:blank", true)
+	s.chromeC, s.chromeV = s.newView("about:blank", true, nil)
 	s.chromeV.SetVisible(false)
 
 	s.side = s.newUIView(s.page("sidebar"), s.onSidebar)
@@ -132,6 +149,10 @@ func (s *Shell) build() {
 	s.paletteOV = s.win.AddOverlayView(s.palette.view.BrowserView(), cefTypes.CEF_DOCKING_MODE_CUSTOM, true)
 	s.paletteOV.SetVisible(false)
 
+	s.glanceUI = s.newUIView(s.page("glancebar"), s.onGlance)
+	s.glanceBarOV = s.win.AddOverlayView(s.glanceUI.view.BrowserView(), cefTypes.CEF_DOCKING_MODE_CUSTOM, true)
+	s.glanceBarOV.SetVisible(false)
+
 	b := s.win.BoundsInScreen()
 	s.screenX, s.screenY, s.width, s.height = b.X, b.Y, b.Width, b.Height
 	s.built = true
@@ -139,6 +160,7 @@ func (s *Shell) build() {
 	s.win.Show()
 	s.restore()
 	go s.tick()
+	time.AfterFunc(15*time.Second, func() { later(s.checkUpdate) })
 }
 
 func (s *Shell) layout() {
@@ -223,6 +245,7 @@ func (s *Shell) place() {
 	s.paletteOV.SetBounds(cef.TCefRect{X: max((area-pw)/2, gap), Y: s.height / 6, Width: pw, Height: s.paletteH})
 	s.paletteOV.SetVisible(s.paletteOpen)
 	s.placeExtension()
+	s.placeGlance()
 }
 
 func (s *Shell) background() cefTypes.TCefColor {
@@ -301,11 +324,16 @@ func (s *Shell) tick() {
 	for {
 		select {
 		case <-fast.C:
-			later(s.hover)
+			later(func() {
+				s.hover()
+				s.openIncoming()
+			})
 		case <-second.C:
 			later(s.theme)
 		case <-slow.C:
 			later(func() {
+				s.checkUpdate()
+				s.refreshBlocker()
 				s.sweep()
 				s.refreshExtensions()
 				_ = s.history.Flush()

@@ -65,7 +65,13 @@ jobs:
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
           APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
-        run: ./scripts/package.sh "${{ matrix.os }}" "${{ matrix.arch }}" "${GITHUB_REF_NAME#v}"
+          MACOS_PROVISIONING_PROFILE: ${{ secrets.MACOS_PROVISIONING_PROFILE }}
+        run: |
+          if [[ "${{ matrix.os }}" == darwin && -n "$MACOS_PROVISIONING_PROFILE" ]]; then
+            export PROVISIONING_PROFILE="$RUNNER_TEMP/m82.provisionprofile"
+            echo "$MACOS_PROVISIONING_PROFILE" | base64 --decode > "$PROVISIONING_PROFILE"
+          fi
+          ./scripts/package.sh "${{ matrix.os }}" "${{ matrix.arch }}" "${GITHUB_REF_NAME#v}"
 
       - uses: actions/upload-artifact@v4
         with:

@@ -13,6 +13,9 @@ type Settings struct {
 	UnloadMinutes    int           `json:"unloadMinutes"`
 	SidebarWidth     int32         `json:"sidebarWidth"`
 	SidebarCollapsed bool          `json:"sidebarCollapsed"`
+	SkipVersion      string        `json:"skipVersion,omitempty"`
+	AdBlockOff       bool          `json:"adBlockOff,omitempty"`
+	AdAllow          []string      `json:"adAllow,omitempty"`
 }
 
 type SavedTab struct {
@@ -20,11 +23,20 @@ type SavedTab struct {
 	Title     string `json:"title"`
 	Pinned    bool   `json:"pinned"`
 	Workspace int    `json:"workspace,omitempty"`
+	Folder    int    `json:"folder,omitempty"`
+}
+
+type Folder struct {
+	ID        int    `json:"id"`
+	Name      string `json:"name"`
+	Space     int    `json:"space"`
+	Collapsed bool   `json:"collapsed,omitempty"`
 }
 
 type Workspace struct {
-	ID   int    `json:"id"`
-	Name string `json:"name"`
+	ID      int    `json:"id"`
+	Name    string `json:"name"`
+	Private bool   `json:"private,omitempty"`
 }
 
 type Session struct {
@@ -33,6 +45,7 @@ type Session struct {
 	Closed     []SavedTab  `json:"closed,omitempty"`
 	Workspaces []Workspace `json:"workspaces,omitempty"`
 	Workspace  int         `json:"workspace,omitempty"`
+	Folders    []Folder    `json:"folders,omitempty"`
 }
 
 type Store struct {

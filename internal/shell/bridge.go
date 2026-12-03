@@ -55,7 +55,10 @@ func (s *Shell) newUIView(html string, handle func(message)) *uiView {
 		}
 		later(func() { handle(m) })
 	})
-	u.chromium.CreateBrowserWithStrBVComponentRContextDValue(html, u.view, nil, nil)
+	if s.uiCtx == nil {
+		s.uiCtx = cef.RequestContextRef.NewWithStrX3BoolX2RCHandler("", "", "", false, false, nil)
+	}
+	u.chromium.CreateBrowserWithStrBVComponentRContextDValue(html, u.view, s.uiCtx, nil)
 	return u
 }
 

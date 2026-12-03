@@ -35,6 +35,8 @@ scoop install m82/m82
 | Keys | Action |
 |---|---|
 | ⌘T, ⌘N / ⌘L | command bar: new tab / current tab |
+| ⌘⇧N | private tab |
+| ⌥-click a link | Glance: preview it over the page (⌘⏎ opens it as a tab, Esc closes) |
 | ⌘⇧T | reopen closed tab |
 | ⌘W | close tab |
 | ⌘1–8, ⌘9 | go to tab N, last tab |
@@ -53,13 +55,21 @@ scoop install m82/m82
 | ⌘⌥I, F12 | devtools |
 | ⌘Q | quit |
 
-The command bar shows bookmarks, open tabs, history, Chromium pages, and live suggestions from Google or DuckDuckGo. Use ↑↓ to choose, ⏎ to open, and Esc to close.
+The command bar shows bookmarks, open tabs, history, Chromium pages, commands, and live suggestions from Google or DuckDuckGo. Use ↑↓ to choose, ⏎ to open, and Esc to close. Commands include setting m82 as the default browser, clearing browsing data, importing from other browsers, private tabs, and ad blocking.
 
-Right-click a tab for pin, mute, duplicate, split, and move to another workspace. Right-click a workspace to rename or delete it, or drag a tab onto it.
+Right-click a tab for pin, mute, duplicate, split, folders, and move to another workspace. Right-click a workspace to rename or delete it, or drag a tab onto it.
 
 ## Browsing features
 
 - **Workspaces**: pinned tabs are shared, other tabs belong to one workspace.
+- **Folders**: right-click a tab and choose "New Folder with Tab", then drag tabs onto the folder. Click a folder to collapse it, double-click to rename it.
+- **Glance**: ⌥-click a link to preview it over the current page.
+- **Private tabs**: ⌘⇧N opens the Private workspace. Its tabs share an in-memory profile, and none of them go to history, the session, or saved passwords. Closing the last private tab discards its cookies and site data.
+- **Ad and tracker blocking**: EasyList and EasyPrivacy domain rules, refreshed weekly. Turn it off, or allow ads on one site, from the command bar.
+- **Default browser**: "Set m82 as Default Browser" in the command bar. Links from other apps and HTML files open in a new tab.
+- **Import**: bookmarks and history from Chrome, Arc, Brave, Edge, Vivaldi, Chromium, and Safari, and passwords from a CSV export. History import needs `sqlite3`, and Safari needs Full Disk Access.
+- **Clear browsing data**: last hour, last day, or everything, from the command bar.
+- **Updates**: m82 checks GitHub for a newer release and shows the upgrade command in the sidebar.
 - **Split view**: two tabs side by side. Clicking into a pane makes it the active tab.
 - **Downloads**: progress shows in the sidebar. Click a finished file to open it.
 - **Site permissions**: camera, microphone, location, clipboard, multiple downloads, and the rest are asked in the sidebar and remembered per site. Right-click a page to reset them.
@@ -79,6 +89,8 @@ Right-click a tab for pin, mute, duplicate, split, and move to another workspace
 - Chrome's own password manager and other in-page helpers work only in the Chromium tab. Tabs use m82's password manager instead. Extension content scripts work everywhere.
 - Extension popups see Chrome's tab model, which holds only the Chromium tab. A popup that acts on "the current tab" (`chrome.tabs.query({active: true})`) gets that tab, not the m82 tab you're looking at.
 - Web notifications aren't supported in tabs. Sites get "denied".
+- Ad blocking uses domain rules only. Cosmetic filters and path rules aren't applied, so in-page ads served from the site itself (YouTube, for example) still show.
+- Passkeys work with a phone or security key. Touch ID passkeys need the release build to carry a provisioning profile, and iCloud Keychain passkeys need an entitlement Apple grants to browsers on request.
 - Pages an extension opens on its own, such as an onboarding tab, go into Chrome's hidden tab model and don't appear in the sidebar.
 - Hover peek and theme detection are implemented for macOS only.
 - Window dragging from the sidebar's top strip hasn't been verified, because the test machine runs a tiling window manager.

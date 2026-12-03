@@ -26,3 +26,15 @@ func TestBookmarks(t *testing.T) {
 		t.Fatal("second toggle should remove")
 	}
 }
+
+func TestBookmarkImport(t *testing.T) {
+	b := (&Store{Dir: t.TempDir()}).Bookmarks()
+	_, _ = b.Toggle("https://a.example/", "A")
+	n, err := b.Import([]Bookmark{{URL: "https://a.example/"}, {URL: "https://b.example/"}, {URL: "https://b.example/"}})
+	if err != nil || n != 1 {
+		t.Fatalf("Import = %d, %v", n, err)
+	}
+	if all := b.All(); len(all) != 2 || all[1].Title != "https://b.example/" {
+		t.Fatalf("All = %+v", all)
+	}
+}

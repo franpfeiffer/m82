@@ -38,6 +38,26 @@ func (b *Bookmarks) Toggle(url, title string) (bool, error) {
 	return true, b.save()
 }
 
+func (b *Bookmarks) Import(list []Bookmark) (int, error) {
+	added := 0
+	now := time.Now().Unix()
+	for _, x := range list {
+		if x.URL == "" || b.index(x.URL) >= 0 {
+			continue
+		}
+		if x.Title == "" {
+			x.Title = x.URL
+		}
+		x.Added = now
+		b.list = append(b.list, x)
+		added++
+	}
+	if added == 0 {
+		return 0, nil
+	}
+	return added, b.save()
+}
+
 func (b *Bookmarks) Title(url, title string) {
 	if i := b.index(url); i >= 0 && title != "" && b.list[i].Title == b.list[i].URL {
 		b.list[i].Title = title

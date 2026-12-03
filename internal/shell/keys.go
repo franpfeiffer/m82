@@ -14,6 +14,7 @@ import (
 
 const (
 	vkTab       = 0x09
+	vkReturn    = 0x0D
 	vkEscape    = 0x1B
 	vkLeft      = 0x25
 	vkUp        = 0x26
@@ -59,6 +60,11 @@ func (s *Shell) onPreKey(sender lcl.IObject, browser cef.ICefBrowser, e cef.TCef
 		return
 	}
 	if e.WindowsKeyCode == vkEscape && s.palette.owns(browser) {
+		return
+	}
+	if run, ok := s.glanceKey(browser, e.WindowsKeyCode, m); ok {
+		*result = true
+		later(run)
 		return
 	}
 	if e.WindowsKeyCode == vkEscape && s.ownsExtension(browser) {
@@ -159,7 +165,7 @@ func (s *Shell) shortcut(key int32, m keyMods) func() {
 		return func() { s.openPalette("new") }
 	case 'N':
 		if m.shift {
-			return nil
+			return s.openPrivate
 		}
 		return func() { s.openPalette("new") }
 	case 'L':

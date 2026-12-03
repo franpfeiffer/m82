@@ -158,6 +158,31 @@ func (v *Vault) Save(c Credential) error {
 	return v.save()
 }
 
+func (v *Vault) Import(list []Credential) (int, error) {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	if err := v.load(); err != nil {
+		return 0, err
+	}
+	added := 0
+	for _, c := range list {
+		known := false
+		for i, x := range v.data.Credentials {
+			if x.Origin == c.Origin && x.Username == c.Username {
+				v.data.Credentials[i].Password = c.Password
+				known = true
+				break
+			}
+		}
+		if !known {
+			v.data.Credentials = append(v.data.Credentials, c)
+			added++
+		}
+		delete(v.data.Never, c.Origin)
+	}
+	return added, v.save()
+}
+
 func (v *Vault) Touch(origin, username string) {
 	v.mu.Lock()
 	defer v.mu.Unlock()
