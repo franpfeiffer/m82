@@ -33,6 +33,10 @@ func dpapi(proc *syscall.LazyProc, in []byte) ([]byte, error) {
 	return append([]byte(nil), unsafe.Slice(dst.data, dst.size)...), nil
 }
 
+func Unprotect(b []byte) ([]byte, error) {
+	return dpapi(cryptUnprotectData, b)
+}
+
 func SystemKey(dir string, mock bool) func() ([]byte, error) {
 	protect := func(b []byte) ([]byte, error) { return dpapi(cryptProtectData, b) }
 	unprotect := func(b []byte) ([]byte, error) { return dpapi(cryptUnprotectData, b) }

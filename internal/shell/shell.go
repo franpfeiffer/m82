@@ -13,7 +13,6 @@ import (
 )
 
 const (
-	titlebar  = 38
 	gap       = 8
 	edge      = 6
 	maxClosed = 25
@@ -34,6 +33,7 @@ type Shell struct {
 	quit      func()
 	version   string
 
+	sync          *syncSession
 	updateChecked time.Time
 	updateShown   bool
 	blocker       blocker
@@ -112,11 +112,7 @@ func (s *Shell) Start() {
 	s.win.SetOnWindowCreated(func(sender lcl.IObject, w cef.ICefWindow) { s.build() })
 	if mac {
 		s.win.SetOnIsFrameless(func(sender lcl.IObject, w cef.ICefWindow, r *bool) { *r = true })
-		s.win.SetOnWithStandardWindowButtons(func(sender lcl.IObject, w cef.ICefWindow, r *bool) { *r = true })
-		s.win.SetOnGetTitlebarHeight(func(sender lcl.IObject, w cef.ICefWindow, h *float32, r *bool) {
-			*h = titlebar
-			*r = true
-		})
+		s.win.SetOnWithStandardWindowButtons(func(sender lcl.IObject, w cef.ICefWindow, r *bool) { *r = false })
 	}
 	s.win.SetOnGetWindowRuntimeStyle(func(sender lcl.IObject, r *cefTypes.TCefRuntimeStyle) {
 		*r = cefTypes.CEF_RUNTIME_STYLE_CHROME
@@ -159,6 +155,9 @@ func (s *Shell) build() {
 	s.apply()
 	s.win.Show()
 	s.restore()
+	s.startSync()
+	installMenu(encodeMenu(s.menuGroups()))
+	s.syncMenu()
 	go s.tick()
 	time.AfterFunc(15*time.Second, func() { later(s.checkUpdate) })
 }
@@ -212,7 +211,7 @@ func (s *Shell) apply() {
 		CrossAxisAlignment:  cefTypes.CEF_AXIS_ALIGNMENT_STRETCH,
 		DefaultFlex:         1,
 		BetweenChildSpacing: gap,
-		InsideBorderInsets:  cef.TCefInsets{Top: top(), Left: gap, Bottom: gap, Right: right},
+		InsideBorderInsets:  cef.TCefInsets{Top: gap, Left: gap, Bottom: gap, Right: right},
 	})
 	box.SetFlexForView(s.content.AsView(), 3)
 	box.SetFlexForView(s.dev.AsView(), 2)
@@ -220,13 +219,6 @@ func (s *Shell) apply() {
 	s.column.Layout()
 	s.win.Layout()
 	s.place()
-}
-
-func top() int32 {
-	if mac {
-		return titlebar
-	}
-	return gap
 }
 
 func (s *Shell) place() {
@@ -327,12 +319,16 @@ func (s *Shell) tick() {
 			later(func() {
 				s.hover()
 				s.openIncoming()
+				for _, a := range menuActions() {
+					s.onMenu(a)
+				}
 			})
 		case <-second.C:
 			later(s.theme)
 		case <-slow.C:
 			later(func() {
 				s.checkUpdate()
+				s.syncRound()
 				s.refreshBlocker()
 				s.sweep()
 				s.refreshExtensions()

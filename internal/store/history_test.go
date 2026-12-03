@@ -74,3 +74,19 @@ func TestSearchWordStart(t *testing.T) {
 		t.Fatalf("Search(ube) = %d results, want 1", len(got))
 	}
 }
+
+func TestHistoryReplaceAndCleared(t *testing.T) {
+	h := history(Visit{URL: "https://a/", Title: "A", Count: 1, Last: 100}, Visit{URL: "https://b/", Title: "B", Count: 2, Last: 200})
+	h.Clear(150)
+	if got := h.TakeCleared(); len(got) != 1 || got[0] != "https://b/" || h.TakeCleared() != nil {
+		t.Fatalf("cleared = %v", got)
+	}
+	want := map[string]Visit{"https://a/": {URL: "https://a/", Title: "A", Count: 1, Last: 100}}
+	if h.Replace(want) {
+		t.Fatal("identical set reported a change")
+	}
+	want["https://c/"] = Visit{Title: "C", Count: 3, Last: 300}
+	if !h.Replace(want) || len(h.All()) != 2 || h.visits["https://c/"].URL != "https://c/" {
+		t.Fatalf("All = %+v", h.All())
+	}
+}

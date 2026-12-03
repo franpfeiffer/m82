@@ -63,3 +63,29 @@ func TestImport(t *testing.T) {
 		t.Fatalf("Lookup = %+v", got)
 	}
 }
+
+func TestReplaceAndSecrets(t *testing.T) {
+	v := Open(t.TempDir(), func() ([]byte, error) { return make([]byte, 32), nil })
+	_ = v.Save(Credential{Origin: "https://a.com", Username: "u", Password: "p1"})
+	v.Touch("https://a.com", "u")
+	if changed, err := v.Replace([]Credential{{Origin: "https://a.com", Username: "u", Password: "p1"}}); changed || err != nil {
+		t.Fatalf("identical set: %v %v", changed, err)
+	}
+	if changed, _ := v.Replace([]Credential{{Origin: "https://b.com", Username: "x", Password: "p2"}}); !changed {
+		t.Fatal("change not reported")
+	}
+	all, _ := v.All()
+	if len(all) != 1 || all[0].Origin != "https://b.com" {
+		t.Fatalf("All = %+v", all)
+	}
+	if err := v.SetSecret("sync", []byte("k")); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := v.Secret("sync"); string(got) != "k" {
+		t.Fatalf("secret = %q", got)
+	}
+	_ = v.SetSecret("sync", nil)
+	if got, _ := v.Secret("sync"); got != nil {
+		t.Fatal("secret not removed")
+	}
+}

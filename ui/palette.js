@@ -42,7 +42,7 @@ function render() {
     li.innerHTML = `${glyph}<span class="text"><span class="main"></span><span class="sub"></span></span><span class="kind"></span>`;
     li.querySelector(".main").textContent = main;
     li.querySelector(".sub").textContent = sub;
-    li.querySelector(".kind").textContent = kinds[it.kind] || "";
+    li.querySelector(".kind").textContent = it.label || kinds[it.kind] || "";
     li.onmousemove = (e) => {
       if (e.screenX === pointer.x && e.screenY === pointer.y) return;
       pointer = { x: e.screenX, y: e.screenY };

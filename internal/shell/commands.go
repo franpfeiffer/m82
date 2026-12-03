@@ -37,6 +37,7 @@ func (s *Shell) commands() []command {
 		command{"Clear All Browsing Data", "clear:all"},
 	)
 	out = append(out, s.adCommands()...)
+	out = append(out, s.syncCommands()...)
 	return append(out, s.importCommands()...)
 }
 
@@ -79,6 +80,8 @@ func (s *Shell) command(action string) {
 		s.importFrom(arg)
 	case "passwords":
 		s.pickPasswords()
+	case "sync":
+		s.syncCommand(arg)
 	}
 }
 
@@ -164,20 +167,28 @@ func (s *Shell) clearData(span string) {
 		s.closed = nil
 	}
 	for _, o := range origins {
-		s.devtoolsCall("Storage.clearDataForOrigin", map[string]string{"origin": o, "storageTypes": "all"})
+		s.devtoolsCall("Storage.clearDataForOrigin", map[string]any{"origin": o, "storageTypes": "all"})
 	}
 	_ = s.history.Flush()
 	s.changed()
 	s.notify("Cleared m82 history, cookies and site data from "+label+".", "More options", func() { s.open("chrome://settings/clearBrowserData", true) }, 10*time.Second)
 }
 
-func (s *Shell) devtoolsCall(method string, params map[string]string) {
+func (s *Shell) devtoolsCall(method string, params map[string]any) bool {
 	if s.chromeC == nil || !s.chromeC.Initialized() {
-		return
+		return false
 	}
 	d := cef.DictionaryValueRef.New()
 	for k, v := range params {
-		d.SetString(k, v)
+		switch v := v.(type) {
+		case string:
+			d.SetString(k, v)
+		case bool:
+			d.SetBool(k, v)
+		case float64:
+			d.SetDouble(k, v)
+		}
 	}
 	s.chromeC.ExecuteDevToolsMethod(0, method, d)
+	return true
 }

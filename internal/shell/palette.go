@@ -19,6 +19,7 @@ type item struct {
 	URL    string `json:"url"`
 	ID     int    `json:"id,omitempty"`
 	Action string `json:"action,omitempty"`
+	Label  string `json:"label,omitempty"`
 }
 
 type results struct {
@@ -130,6 +131,11 @@ func (s *Shell) query(seq int, text string) {
 		for _, b := range s.bookmarkItems(q, 4) {
 			if !slices.ContainsFunc(items, func(it item) bool { return it.URL == b.URL }) {
 				items = append(items, b)
+			}
+		}
+		for _, r := range s.remoteTabItems(q, 3) {
+			if !slices.ContainsFunc(items, func(it item) bool { return it.URL == r.URL }) {
+				items = append(items, r)
 			}
 		}
 		items = append(items, s.commandItems(q)...)

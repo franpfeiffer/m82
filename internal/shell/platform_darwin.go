@@ -126,6 +126,96 @@ static void m82_make_default(void) {
 	}
 }
 
+@interface M82Menu : NSObject {
+	NSMutableArray *pending;
+}
+@end
+
+@implementation M82Menu
+- (instancetype)init {
+	if ((self = [super init])) pending = [[NSMutableArray alloc] init];
+	return self;
+}
+
+- (void)fire:(NSMenuItem *)item {
+	@synchronized (self) {
+		[pending addObject:item.representedObject];
+	}
+}
+
+- (char *)take {
+	NSString *joined;
+	@synchronized (self) {
+		if (pending.count == 0) return NULL;
+		joined = [pending componentsJoinedByString:@"\n"];
+		[pending removeAllObjects];
+	}
+	return strdup(joined.UTF8String);
+}
+@end
+
+static M82Menu *menuTarget;
+
+static void m82_install_menu(const char *spec) {
+	if (!menuTarget) menuTarget = [[M82Menu alloc] init];
+	NSMenu *bar = [[NSMenu alloc] init];
+	NSMenu *current = nil;
+	for (NSString *line in [[NSString stringWithUTF8String:spec] componentsSeparatedByString:@"\n"]) {
+		NSArray *f = [line componentsSeparatedByString:@"\t"];
+		if ([f[0] isEqualToString:@"M"]) {
+			NSMenuItem *top = [[NSMenuItem alloc] init];
+			current = [[NSMenu alloc] initWithTitle:f[1]];
+			top.submenu = current;
+			[bar addItem:top];
+			if ([f[1] isEqualToString:@"Window"]) NSApp.windowsMenu = current;
+			if ([f[1] isEqualToString:@"Help"]) NSApp.helpMenu = current;
+		} else if ([f[0] isEqualToString:@"-"]) {
+			[current addItem:NSMenuItem.separatorItem];
+		} else if ([f[0] isEqualToString:@"I"] && f.count == 5) {
+			NSString *action = f[2];
+			NSMenuItem *item;
+			if ([action hasPrefix:@":"]) {
+				item = [[NSMenuItem alloc] initWithTitle:f[1] action:NSSelectorFromString([action substringFromIndex:1]) keyEquivalent:f[3]];
+			} else {
+				item = [[NSMenuItem alloc] initWithTitle:f[1] action:@selector(fire:) keyEquivalent:f[3]];
+				item.target = menuTarget;
+				item.representedObject = action;
+			}
+			int mods = [f[4] intValue];
+			NSEventModifierFlags m = 0;
+			if (mods & 1) m |= NSEventModifierFlagCommand;
+			if (mods & 2) m |= NSEventModifierFlagShift;
+			if (mods & 4) m |= NSEventModifierFlagOption;
+			if (mods & 8) m |= NSEventModifierFlagControl;
+			item.keyEquivalentModifierMask = m;
+			[current addItem:item];
+		}
+	}
+	NSApp.mainMenu = bar;
+}
+
+static char *m82_take_menu(void) {
+	return menuTarget ? [menuTarget take] : NULL;
+}
+
+static void m82_check_menu(const char *action, int on) {
+	NSString *a = [NSString stringWithUTF8String:action];
+	for (NSMenuItem *top in NSApp.mainMenu.itemArray) {
+		for (NSMenuItem *item in top.submenu.itemArray) {
+			if ([item.representedObject isEqual:a]) item.state = on ? NSControlStateValueOn : NSControlStateValueOff;
+		}
+	}
+}
+
+static void m82_prepare_window(void) {
+	for (NSWindow *w in NSApp.windows) {
+		if (w.childWindows.count > 0 && w.isVisible) {
+			w.styleMask |= NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable;
+			w.collectionBehavior |= NSWindowCollectionBehaviorFullScreenPrimary;
+		}
+	}
+}
+
 static char *m82_pick_file(const char *title, const char *ext) {
 	NSOpenPanel *p = [NSOpenPanel openPanel];
 	p.message = [NSString stringWithUTF8String:title];
@@ -135,6 +225,33 @@ static char *m82_pick_file(const char *title, const char *ext) {
 	if (t) p.allowedContentTypes = @[t];
 	if ([p runModal] != NSModalResponseOK || !p.URL) return NULL;
 	return strdup(p.URL.path.UTF8String);
+}
+
+static char *m82_pick_folder(const char *title) {
+	NSOpenPanel *p = [NSOpenPanel openPanel];
+	p.message = [NSString stringWithUTF8String:title];
+	p.canChooseDirectories = YES;
+	p.canChooseFiles = NO;
+	p.canCreateDirectories = YES;
+	p.allowsMultipleSelection = NO;
+	NSURL *icloud = [NSFileManager.defaultManager.homeDirectoryForCurrentUser URLByAppendingPathComponent:@"Library/Mobile Documents/com~apple~CloudDocs"];
+	if ([NSFileManager.defaultManager fileExistsAtPath:icloud.path]) p.directoryURL = icloud;
+	if ([p runModal] != NSModalResponseOK || !p.URL) return NULL;
+	return strdup(p.URL.path.UTF8String);
+}
+
+static char *m82_ask_secret(const char *title, const char *message) {
+	NSAlert *a = [[NSAlert alloc] init];
+	a.messageText = [NSString stringWithUTF8String:title];
+	a.informativeText = [NSString stringWithUTF8String:message];
+	[a addButtonWithTitle:@"OK"];
+	[a addButtonWithTitle:@"Cancel"];
+	NSSecureTextField *f = [[NSSecureTextField alloc] initWithFrame:NSMakeRect(0, 0, 260, 24)];
+	a.accessoryView = f;
+	a.window.initialFirstResponder = f;
+	[NSApp activateIgnoringOtherApps:YES];
+	if ([a runModal] != NSAlertFirstButtonReturn) return NULL;
+	return strdup(f.stringValue.UTF8String);
 }
 
 static int m82_dark(void) {
@@ -173,6 +290,55 @@ func pickFile(title, ext string, done func(string)) {
 	}
 	defer C.free(unsafe.Pointer(cs))
 	done(C.GoString(cs))
+}
+
+func pickFolder(title string, done func(string)) {
+	ct := C.CString(title)
+	defer C.free(unsafe.Pointer(ct))
+	cs := C.m82_pick_folder(ct)
+	if cs == nil {
+		return
+	}
+	defer C.free(unsafe.Pointer(cs))
+	done(C.GoString(cs))
+}
+
+func askSecret(title, message string, done func(string)) {
+	ct, cm := C.CString(title), C.CString(message)
+	defer C.free(unsafe.Pointer(ct))
+	defer C.free(unsafe.Pointer(cm))
+	cs := C.m82_ask_secret(ct, cm)
+	if cs == nil {
+		return
+	}
+	defer C.free(unsafe.Pointer(cs))
+	done(C.GoString(cs))
+}
+
+func installMenu(spec string) {
+	cs := C.CString(spec)
+	defer C.free(unsafe.Pointer(cs))
+	C.m82_install_menu(cs)
+	C.m82_prepare_window()
+}
+
+func menuActions() []string {
+	cs := C.m82_take_menu()
+	if cs == nil {
+		return nil
+	}
+	defer C.free(unsafe.Pointer(cs))
+	return strings.Split(C.GoString(cs), "\n")
+}
+
+func checkMenu(action string, on bool) {
+	cs := C.CString(action)
+	defer C.free(unsafe.Pointer(cs))
+	v := 0
+	if on {
+		v = 1
+	}
+	C.m82_check_menu(cs, C.int(v))
 }
 
 func activateApp() {

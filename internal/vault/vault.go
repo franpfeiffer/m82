@@ -21,8 +21,9 @@ type Credential struct {
 }
 
 type contents struct {
-	Credentials []Credential    `json:"credentials"`
-	Never       map[string]bool `json:"never"`
+	Credentials []Credential      `json:"credentials"`
+	Never       map[string]bool   `json:"never"`
+	Secrets     map[string][]byte `json:"secrets,omitempty"`
 }
 
 type Vault struct {
@@ -242,6 +243,71 @@ func (v *Vault) Has(origin string) bool {
 		}
 	}
 	return v.data.Never[origin]
+}
+
+func (v *Vault) All() ([]Credential, error) {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	if err := v.load(); err != nil {
+		return nil, err
+	}
+	return append([]Credential(nil), v.data.Credentials...), nil
+}
+
+func (v *Vault) Replace(want []Credential) (bool, error) {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	if err := v.load(); err != nil {
+		return false, err
+	}
+	type key struct{ origin, username string }
+	used := map[key]int64{}
+	current := map[key]string{}
+	for _, c := range v.data.Credentials {
+		used[key{c.Origin, c.Username}] = c.Used
+		current[key{c.Origin, c.Username}] = c.Password
+	}
+	changed := len(want) != len(current)
+	next := make([]Credential, 0, len(want))
+	for _, c := range want {
+		k := key{c.Origin, c.Username}
+		if p, ok := current[k]; !ok || p != c.Password {
+			changed = true
+		}
+		c.Used = used[k]
+		next = append(next, c)
+	}
+	if !changed {
+		return false, nil
+	}
+	v.data.Credentials = next
+	return true, v.save()
+}
+
+func (v *Vault) Secret(name string) ([]byte, error) {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	if err := v.load(); err != nil {
+		return nil, err
+	}
+	return v.data.Secrets[name], nil
+}
+
+func (v *Vault) SetSecret(name string, value []byte) error {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	if err := v.load(); err != nil {
+		return err
+	}
+	if value == nil {
+		delete(v.data.Secrets, name)
+	} else {
+		if v.data.Secrets == nil {
+			v.data.Secrets = map[string][]byte{}
+		}
+		v.data.Secrets[name] = value
+	}
+	return v.save()
 }
 
 func FileKey(dir string, protect, unprotect func([]byte) ([]byte, error)) func() ([]byte, error) {

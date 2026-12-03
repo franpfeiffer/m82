@@ -16,6 +16,8 @@ type Settings struct {
 	SkipVersion      string        `json:"skipVersion,omitempty"`
 	AdBlockOff       bool          `json:"adBlockOff,omitempty"`
 	AdAllow          []string      `json:"adAllow,omitempty"`
+	SyncDir          string        `json:"syncDir,omitempty"`
+	SyncDevice       string        `json:"syncDevice,omitempty"`
 }
 
 type SavedTab struct {
@@ -37,6 +39,7 @@ type Workspace struct {
 	ID      int    `json:"id"`
 	Name    string `json:"name"`
 	Private bool   `json:"private,omitempty"`
+	SyncID  string `json:"syncId,omitempty"`
 }
 
 type Session struct {

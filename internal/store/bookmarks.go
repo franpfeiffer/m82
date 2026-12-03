@@ -1,6 +1,7 @@
 package store
 
 import (
+	"sort"
 	"strings"
 	"time"
 )
@@ -88,6 +89,42 @@ func (b *Bookmarks) Search(q string, n int) []Bookmark {
 		out = out[:n]
 	}
 	return out
+}
+
+func (b *Bookmarks) Replace(want map[string]string) bool {
+	changed := false
+	kept := b.list[:0]
+	have := map[string]bool{}
+	for _, x := range b.list {
+		title, ok := want[x.URL]
+		if !ok {
+			changed = true
+			continue
+		}
+		if x.Title != title {
+			x.Title = title
+			changed = true
+		}
+		have[x.URL] = true
+		kept = append(kept, x)
+	}
+	b.list = kept
+	now := time.Now().Unix()
+	var added []Bookmark
+	for url, title := range want {
+		if !have[url] {
+			added = append(added, Bookmark{URL: url, Title: title, Added: now})
+		}
+	}
+	if len(added) > 0 {
+		sort.Slice(added, func(i, j int) bool { return added[i].URL < added[j].URL })
+		b.list = append(added, b.list...)
+		changed = true
+	}
+	if changed {
+		_ = b.save()
+	}
+	return changed
 }
 
 func (b *Bookmarks) index(url string) int {

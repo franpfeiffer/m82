@@ -21,12 +21,14 @@ type Kind int
 const (
 	Chromium Kind = iota
 	Safari
+	Firefox
 )
 
 type Source struct {
-	Name string
-	Dir  string
-	Kind Kind
+	Name    string
+	Dir     string
+	Kind    Kind
+	Keyring string
 }
 
 type Bookmark struct {
@@ -56,13 +58,29 @@ func Sources() []Source {
 			out = append(out, c)
 		}
 	}
+	seen := map[string]bool{}
+	for _, r := range firefoxRoots() {
+		if p := firefoxProfile(r.Dir); p != "" && !seen[r.Name] {
+			seen[r.Name] = true
+			out = append(out, Source{Name: r.Name, Dir: p, Kind: Firefox})
+		}
+	}
 	return out
 }
 
 func candidates() []Source {
 	home, _ := os.UserHomeDir()
 	chromium := func(name string, parts ...string) Source {
-		return Source{Name: name, Dir: filepath.Join(parts...), Kind: Chromium}
+		keyring := name
+		switch {
+		case name == "Edge" && runtime.GOOS == "darwin":
+			keyring = "Microsoft Edge"
+		case name == "Edge" && runtime.GOOS == "linux":
+			keyring = "Chromium"
+		case name == "Vivaldi" && runtime.GOOS == "linux":
+			keyring = "Chrome"
+		}
+		return Source{Name: name, Dir: filepath.Join(parts...), Kind: Chromium, Keyring: keyring}
 	}
 	switch runtime.GOOS {
 	case "darwin":
@@ -97,8 +115,11 @@ func candidates() []Source {
 }
 
 func (s Source) Bookmarks() ([]Bookmark, error) {
-	if s.Kind == Safari {
+	switch s.Kind {
+	case Safari:
 		return safariBookmarks(filepath.Join(s.Dir, "Bookmarks.plist"))
+	case Firefox:
+		return firefoxBookmarks(s.Dir)
 	}
 	b, err := os.ReadFile(filepath.Join(s.Dir, "Bookmarks"))
 	if errors.Is(err, os.ErrNotExist) {
@@ -111,8 +132,11 @@ func (s Source) Bookmarks() ([]Bookmark, error) {
 }
 
 func (s Source) History() ([]Visit, error) {
-	if s.Kind == Safari {
+	switch s.Kind {
+	case Safari:
 		return query(filepath.Join(s.Dir, "History.db"), safariHistorySQL, 978307200, 1)
+	case Firefox:
+		return query(filepath.Join(s.Dir, "places.sqlite"), firefoxHistorySQL, 0, 1_000_000)
 	}
 	return query(filepath.Join(s.Dir, "History"), chromiumHistorySQL, -11644473600, 1_000_000)
 }
@@ -159,6 +183,9 @@ type safariNode struct {
 }
 
 func safariBookmarks(path string) ([]Bookmark, error) {
+	if _, err := os.Stat(path); errors.Is(err, os.ErrNotExist) {
+		return nil, nil
+	}
 	out, err := exec.Command("plutil", "-convert", "json", "-o", "-", path).Output()
 	if err != nil {
 		return nil, access(path, err)
@@ -197,6 +224,14 @@ const chromiumHistorySQL = "SELECT url AS url, title AS title, visit_count AS co
 const safariHistorySQL = "SELECT i.url AS url, COALESCE((SELECT v2.title FROM history_visits v2 WHERE v2.history_item = i.id ORDER BY v2.visit_time DESC LIMIT 1), '') AS title, i.visit_count AS count, MAX(v.visit_time) AS last FROM history_items i JOIN history_visits v ON v.history_item = i.id GROUP BY i.id ORDER BY last DESC LIMIT %d"
 
 func query(path, sql string, offset int64, scale float64) ([]Visit, error) {
+	out, err := sqliteJSON(path, fmt.Sprintf(sql, historyLimit))
+	if err != nil || out == nil {
+		return nil, err
+	}
+	return ParseHistoryRows(out, offset, scale)
+}
+
+func sqliteJSON(path, sql string) ([]byte, error) {
 	if !exists(path) {
 		return nil, nil
 	}
@@ -209,20 +244,23 @@ func query(path, sql string, offset int64, scale float64) ([]Visit, error) {
 		return nil, err
 	}
 	defer os.RemoveAll(dir)
-	copyPath := filepath.Join(dir, "history.db")
+	copyPath := filepath.Join(dir, "data.db")
 	for _, suffix := range []string{"", "-wal", "-shm"} {
 		if err := copyFile(path+suffix, copyPath+suffix); err != nil && suffix == "" {
 			return nil, access(path, err)
 		}
 	}
-	cmd := exec.Command(bin, "-json", copyPath, fmt.Sprintf(sql, historyLimit))
+	cmd := exec.Command(bin, "-json", copyPath, sql)
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 	out, err := cmd.Output()
 	if err != nil {
 		return nil, fmt.Errorf("reading %s: %s", filepath.Base(path), strings.TrimSpace(stderr.String()))
 	}
-	return ParseHistoryRows(out, offset, scale)
+	if len(bytes.TrimSpace(out)) == 0 {
+		return []byte("[]"), nil
+	}
+	return out, nil
 }
 
 func ParseHistoryRows(b []byte, offset int64, scale float64) ([]Visit, error) {

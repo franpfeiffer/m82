@@ -639,6 +639,7 @@ func (s *Shell) changed() {
 	s.pruneFolders()
 	s.save()
 	s.push()
+	s.syncSoon()
 }
 
 func (s *Shell) save() {

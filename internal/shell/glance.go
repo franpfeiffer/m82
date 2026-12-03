@@ -138,7 +138,7 @@ func (s *Shell) placeGlance() {
 	if !s.settings.SidebarCollapsed {
 		right = s.width - s.settings.SidebarWidth
 	}
-	left, top, bottom := int32(gap), top(), s.height-gap
+	left, top, bottom := int32(gap), int32(gap), s.height-gap
 	margin := max((right-left)/14, 24)
 	x, w := left+margin, right-left-2*margin
 	y := top + 12

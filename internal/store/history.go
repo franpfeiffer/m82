@@ -17,9 +17,10 @@ type Visit struct {
 }
 
 type History struct {
-	store  *Store
-	visits map[string]*Visit
-	dirty  bool
+	store   *Store
+	visits  map[string]*Visit
+	dirty   bool
+	cleared []string
 }
 
 func (s *Store) History() *History {
@@ -157,9 +158,45 @@ func (h *History) Clear(since int64) []string {
 			origins = append(origins, o)
 		}
 		delete(h.visits, url)
+		h.cleared = append(h.cleared, url)
 		h.dirty = true
 	}
 	return origins
+}
+
+func (h *History) TakeCleared() []string {
+	out := h.cleared
+	h.cleared = nil
+	return out
+}
+
+func (h *History) All() []Visit {
+	out := make([]Visit, 0, len(h.visits))
+	for _, v := range h.visits {
+		out = append(out, *v)
+	}
+	return out
+}
+
+func (h *History) Replace(want map[string]Visit) bool {
+	changed := false
+	for url := range h.visits {
+		if _, ok := want[url]; !ok {
+			delete(h.visits, url)
+			changed = true
+		}
+	}
+	for url, w := range want {
+		if v := h.visits[url]; v == nil || *v != w {
+			w.URL = url
+			h.visits[url] = &w
+			changed = true
+		}
+	}
+	if changed {
+		h.dirty = true
+	}
+	return changed
 }
 
 func origin(raw string) string {

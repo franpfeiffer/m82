@@ -175,11 +175,10 @@ func (s *Shell) shortcut(key int32, m keyMods) func() {
 	case 'G':
 		return func() { s.side.emit("findStep", !m.shift) }
 	case 'W':
-		return func() {
-			if s.active != nil {
-				s.close(s.active)
-			}
+		if m.shift {
+			return func() { s.win.Close() }
 		}
+		return s.closeTab
 	case 'R':
 		if m.shift {
 			return s.hardReload
@@ -227,7 +226,7 @@ func (s *Shell) shortcut(key int32, m keyMods) func() {
 	case '0', vkNumpad0:
 		return func() { s.zoom(0) }
 	case 'Q':
-		if mac {
+		if mac || m.shift {
 			return func() { s.win.Close() }
 		}
 	}
@@ -240,6 +239,14 @@ func (s *Shell) shortcut(key int32, m keyMods) func() {
 		return func() { s.nth(n) }
 	}
 	return nil
+}
+
+func (s *Shell) closeTab() {
+	if s.active == nil || len(s.tabs) == 1 {
+		s.win.Close()
+		return
+	}
+	s.close(s.active)
 }
 
 func (s *Shell) cycle(delta int) {
@@ -351,6 +358,7 @@ func (s *Shell) bookmark() {
 	}
 	_, _ = s.marks.Toggle(s.active.URL, s.active.Title)
 	s.push()
+	s.syncSoon()
 }
 
 func (s *Shell) reopen() {

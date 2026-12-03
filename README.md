@@ -1,6 +1,6 @@
 # m82
 
-A Chromium browser written in Go, with a Zen-style UI: vertical tabs on the right, a command bar for search, no title bar, and light or dark to match your system. It runs Chromium 150 through CEF and supports extensions from the Chrome Web Store.
+A Chromium browser written in Go, with a Zen-style UI: vertical tabs on the right, a command bar for search, no title bar or window buttons, a full macOS menu bar, and light or dark to match your system. It runs Chromium 150 through CEF and supports extensions from the Chrome Web Store.
 
 ## Build
 
@@ -38,7 +38,8 @@ scoop install m82/m82
 | ⌘⇧N | private tab |
 | ⌥-click a link | Glance: preview it over the page (⌘⏎ opens it as a tab, Esc closes) |
 | ⌘⇧T | reopen closed tab |
-| ⌘W | close tab |
+| ⌘W | close tab (on the last tab, closes the window) |
+| ⌘⇧W | close window |
 | ⌘1–8, ⌘9 | go to tab N, last tab |
 | Ctrl+Tab, Ctrl+⇧Tab, ⌘⌥→, ⌘⌥← | next / previous tab |
 | ⌘[ ⌘] | back / forward |
@@ -53,7 +54,9 @@ scoop install m82/m82
 | ⌘⌥↑ ⌘⌥↓ | previous / next workspace |
 | ⌘, ⌘Y ⌘⇧J | Chromium settings, history, downloads |
 | ⌘⌥I, F12 | devtools |
-| ⌘Q | quit |
+| ⌃⌘F | full screen |
+| ⌘M, ⌘H | minimize, hide |
+| ⌘Q (Ctrl+⇧Q on Windows/Linux) | quit |
 
 The command bar shows bookmarks, open tabs, history, Chromium pages, commands, and live suggestions from Google or DuckDuckGo. Use ↑↓ to choose, ⏎ to open, and Esc to close. Commands include setting m82 as the default browser, clearing browsing data, importing from other browsers, private tabs, and ad blocking.
 
@@ -67,8 +70,18 @@ Right-click a tab for pin, mute, duplicate, split, folders, and move to another 
 - **Private tabs**: ⌘⇧N opens the Private workspace. Its tabs share an in-memory profile, and none of them go to history, the session, or saved passwords. Closing the last private tab discards its cookies and site data.
 - **Ad and tracker blocking**: EasyList and EasyPrivacy domain rules, refreshed weekly. Turn it off, or allow ads on one site, from the command bar.
 - **Default browser**: "Set m82 as Default Browser" in the command bar. Links from other apps and HTML files open in a new tab.
-- **Import**: bookmarks and history from Chrome, Arc, Brave, Edge, Vivaldi, Chromium, and Safari, and passwords from a CSV export. History import needs `sqlite3`, and Safari needs Full Disk Access.
+- **Import**: from File → Import or the command bar. Importing twice doesn't duplicate anything.
+  - Chrome, Brave, Edge, Vivaldi, Chromium: bookmarks, history, cookies (so you stay signed in), passwords, and open tabs with pinned tabs and tab groups. On macOS, allow the Keychain prompt for "<browser> Safe Storage". On Windows, Chrome locks its cookies to itself, so those sites need a new sign-in.
+  - Arc: the same, plus spaces, Favorites, pinned tabs and folders.
+  - Zen and Firefox: bookmarks, history, cookies, spaces, essentials, pinned tabs, folders, and open tabs. It also lists your extensions so you can find their Chrome Web Store versions. Passwords come from a CSV export.
+  - Safari: bookmarks, history, cookies, open tabs, and tab groups as spaces. Needs Full Disk Access. Passwords come from the Passwords app's CSV export.
+  - Passwords from any browser's CSV export.
+  - Importing needs `sqlite3`, and Safari needs Full Disk Access.
 - **Clear browsing data**: last hour, last day, or everything, from the command bar.
+- **Sync**: Tools → Set Up Sync… and choose a folder in iCloud Drive, Dropbox, Google Drive, or Syncthing, then set a passphrase. On your other computers, choose the same folder and enter the same passphrase.
+  - Synced: bookmarks, history, passwords, spaces, pinned tabs, and settings. Tabs open on your other computers show up in the command bar.
+  - Each computer writes only its own file, encrypted with your passphrase (AES-256-GCM), so the cloud provider can't read it and two computers never edit the same file.
+  - Cookies don't sync, so you sign in to sites once on each computer.
 - **Updates**: m82 checks GitHub for a newer release and shows the upgrade command in the sidebar.
 - **Split view**: two tabs side by side. Clicking into a pane makes it the active tab.
 - **Downloads**: progress shows in the sidebar. Click a finished file to open it.

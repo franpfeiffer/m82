@@ -291,7 +291,7 @@ func (s *Shell) placeExtension() {
 	if !s.settings.SidebarCollapsed || s.peeking {
 		x = s.width - s.settings.SidebarWidth - w
 	}
-	y := max(s.height-h-48, top())
+	y := max(s.height-h-48, int32(gap))
 	p.overlay.SetBounds(cef.TCefRect{X: max(x, gap), Y: y, Width: w, Height: h})
 }
 

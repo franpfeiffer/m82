@@ -31,3 +31,9 @@ func incoming() []string {
 }
 
 func activateApp() {}
+
+func installMenu(spec string) {}
+
+func menuActions() []string { return nil }
+
+func checkMenu(action string, on bool) {}
