@@ -1,12 +1,12 @@
 {
-    "version": "0.4.0",
+    "version": "0.5.0",
     "description": "Chromium browser with vertical tabs and a Zen-style UI",
     "homepage": "https://github.com/franpfeiffer/m82",
     "architecture": {
         "64bit": {
-            "url": "https://github.com/franpfeiffer/m82/releases/download/v0.4.0/m82-0.4.0-windows-amd64.zip",
-            "hash": "73ce6c99dc14e52eed009f2a4135d4e1d803d513874696b93fbd054070e924fe",
-            "extract_dir": "m82-0.4.0-windows-amd64"
+            "url": "https://github.com/franpfeiffer/m82/releases/download/v0.5.0/m82-0.5.0-windows-amd64.zip",
+            "hash": "1e1fe9bd17b2476af47e0316a7737b14de8a642116ec0b9f08cd1b3d5dae3b81",
+            "extract_dir": "m82-0.5.0-windows-amd64"
         }
     },
     "bin": "m82.exe",
