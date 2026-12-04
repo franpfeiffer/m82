@@ -17,7 +17,7 @@ var popupAPI = sync.OnceValue(func() *imports.Imports {
 	return t
 })
 
-func onBeforePopup(c cef.IChromium_150, handle func(url string, d cefTypes.TCefWindowOpenDisposition) bool) {
+func onBeforePopup(c cef.IChromium_150, handle func(url string, d cefTypes.TCefWindowOpenDisposition, gesture bool) bool) {
 	wrapped, ok := c.(cef.IRaw)
 	if !ok {
 		return
@@ -29,7 +29,7 @@ func onBeforePopup(c cef.IChromium_150, handle func(url string, d cefTypes.TCefW
 	cb := cefbase.NewCallback("TOnBeforePopup", func(arg func(int) uintptr) {
 		url := api.GoStr(arg(4))
 		d := cefTypes.TCefWindowOpenDisposition(arg(6))
-		*(*bool)(cefbase.GetPtr(arg(14))) = handle(url, d)
+		*(*bool)(cefbase.GetPtr(arg(14))) = handle(url, d, arg(7) != 0)
 	})
 	base.SetEvent(raw, 0, popupAPI(), api.MakeEventDataPtr(cb))
 }

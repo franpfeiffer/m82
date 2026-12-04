@@ -115,6 +115,17 @@ func (s *Shell) updateDownload(d download) {
 	}
 }
 
+var riskyExt = map[string]bool{
+	".app": true, ".bat": true, ".cmd": true, ".com": true, ".command": true, ".cpl": true, ".dmg": true,
+	".exe": true, ".hta": true, ".jar": true, ".js": true, ".jse": true, ".lnk": true, ".msi": true,
+	".pkg": true, ".ps1": true, ".scr": true, ".sh": true, ".terminal": true, ".url": true, ".vbe": true,
+	".vbs": true, ".workflow": true, ".wsf": true, ".appimage": true, ".deb": true, ".rpm": true, ".run": true,
+}
+
+func risky(path string) bool {
+	return riskyExt[strings.ToLower(filepath.Ext(path))]
+}
+
 func (s *Shell) emitDownloads() {
 	s.side.emit("downloads", s.downloads)
 }
@@ -127,7 +138,7 @@ func (s *Shell) onDownload(op string, id uint32) {
 	switch op {
 	case "open":
 		if d.State == "done" {
-			openPath(d.Path, false)
+			openPath(d.Path, risky(d.Path))
 		}
 	case "reveal":
 		openPath(d.Path, true)

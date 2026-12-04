@@ -98,10 +98,10 @@ func (s *Shell) contextMenu(c cef.IChromium_150) {
 		switch id {
 		case menuOpenLink:
 			u := params.GetLinkUrl()
-			run = func() { s.open(u, true) }
+			run = func() { s.openFrom(s.tabOf(c), u, true) }
 		case menuOpenLinkBackground:
 			u := params.GetLinkUrl()
-			run = func() { s.open(u, false) }
+			run = func() { s.openFrom(s.tabOf(c), u, false) }
 		case menuCopyLink:
 			u := params.GetUnfilteredLinkUrl()
 			run = func() { setClipboard(u) }

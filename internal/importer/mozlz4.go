@@ -22,7 +22,7 @@ func DecodeMozLZ4(b []byte) ([]byte, error) {
 }
 
 func decodeBlock(src []byte, size int) ([]byte, error) {
-	dst := make([]byte, 0, size)
+	dst := make([]byte, 0, min(size, 4*len(src)+64))
 	length := func(i int, n int) (int, int, error) {
 		if n != 15 {
 			return n, i, nil

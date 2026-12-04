@@ -125,6 +125,19 @@ func (s *Shell) chromeTab() *Tab {
 	return nil
 }
 
+func (s *Shell) openFrom(src *Tab, url string, focus bool) {
+	if src == nil || chromePage(url) {
+		s.open(url, focus)
+		return
+	}
+	space := s.space
+	s.space = src.Space
+	s.open(url, focus)
+	if !focus {
+		s.space = space
+	}
+}
+
 func (s *Shell) open(url string, focus bool) *Tab {
 	if chromePage(url) && s.space == privateSpace && s.lastNormal != 0 {
 		s.space = s.lastNormal
@@ -337,19 +350,22 @@ func (s *Shell) makeView(url string, chrome bool, ctx cef.ICefRequestContext, de
 			s.push()
 		})
 	})
-	route := func(url string, d cefTypes.TCefWindowOpenDisposition) bool {
+	route := func(url string, d cefTypes.TCefWindowOpenDisposition, gesture bool) bool {
+		if !gesture || !webURL(url) && url != "about:blank" {
+			return true
+		}
 		switch d {
 		case cefTypes.CEF_WOD_NEW_BACKGROUND_TAB:
-			later(func() { s.open(url, false) })
+			later(func() { s.openFrom(s.tabOf(c), url, false) })
 			return true
 		case cefTypes.CEF_WOD_NEW_FOREGROUND_TAB, cefTypes.CEF_WOD_NEW_WINDOW:
-			later(func() { s.open(url, true) })
+			later(func() { s.openFrom(s.tabOf(c), url, true) })
 			return true
 		}
 		return false
 	}
 	c.SetOnOpenUrlFromTab(func(sender lcl.IObject, browser cef.ICefBrowser, frame cef.ICefFrame, url string, d cefTypes.TCefWindowOpenDisposition, gesture bool, result *bool) {
-		*result = route(url, d)
+		*result = route(url, d, gesture)
 	})
 	onBeforePopup(c, route)
 	c.SetOnFindResult(func(sender lcl.IObject, browser cef.ICefBrowser, id, count int32, rect cef.TCefRect, ordinal int32, final bool) {

@@ -74,9 +74,10 @@ func ParseBinaryCookies(b []byte, now time.Time) ([]Cookie, error) {
 			}
 			rec := page[ro:]
 			rsize := binary.LittleEndian.Uint32(rec)
-			if int(rsize) <= len(rec) {
-				rec = rec[:rsize]
+			if rsize < 56 || int(rsize) > len(rec) {
+				continue
 			}
+			rec = rec[:rsize]
 			flags := binary.LittleEndian.Uint32(rec[8:])
 			expires := math.Float64frombits(binary.LittleEndian.Uint64(rec[40:])) + 978307200
 			if expires < float64(now.Unix()) {

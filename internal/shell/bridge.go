@@ -44,7 +44,16 @@ func (s *Shell) newUIView(html string, handle func(message)) *uiView {
 		*r = cefTypes.CEF_RUNTIME_STYLE_ALLOY
 	})
 	u.chromium.SetOnPreKeyEvent(s.onPreKey)
+	u.chromium.SetOnBeforeBrowse(func(sender lcl.IObject, browser cef.ICefBrowser, frame cef.ICefFrame, request cef.ICefRequest, gesture, redirect bool, cancel *bool) {
+		*cancel = request.GetUrl() != html
+	})
+	u.chromium.SetOnDragEnter(func(sender lcl.IObject, browser cef.ICefBrowser, data cef.ICefDragData, mask cefTypes.TCefDragOperations, cancel *bool) {
+		*cancel = data.IsLink() || data.IsFile()
+	})
 	u.chromium.SetOnProcessMessageReceived(func(sender lcl.IObject, browser cef.ICefBrowser, frame cef.ICefFrame, src cefTypes.TCefProcessId, msg cef.ICefProcessMessage, handled *bool) {
+		if frame == nil || !frame.IsMain() || frame.GetUrl() != html || !u.owns(browser) {
+			return
+		}
 		m, ok := decode(msg)
 		if !ok {
 			return

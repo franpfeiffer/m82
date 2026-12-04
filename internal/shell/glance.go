@@ -1,6 +1,7 @@
 package shell
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/energye/cef/cef"
@@ -20,7 +21,7 @@ type glance struct {
 }
 
 func (s *Shell) openGlance(from *Tab, url string) {
-	if !strings.HasPrefix(url, "http://") && !strings.HasPrefix(url, "https://") {
+	if !strings.HasPrefix(url, "http://") && !strings.HasPrefix(url, "https://") || from == nil || !slices.Contains(s.shown, from) {
 		return
 	}
 	s.closeExtension()
@@ -83,8 +84,9 @@ func (s *Shell) expandGlance() {
 		return
 	}
 	url := g.url
+	from := g.from
 	s.closeGlance()
-	s.open(url, true)
+	s.openFrom(from, url, true)
 }
 
 func (s *Shell) dim(on bool) {

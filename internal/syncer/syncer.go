@@ -25,6 +25,8 @@ const (
 	iterations = 600_000
 	checkText  = "m82-sync"
 	tombstone  = 90 * 24 * time.Hour
+	maxFile    = 32 << 20
+	maxSkew    = 24 * time.Hour
 )
 
 var (
@@ -175,11 +177,21 @@ func Open(key, b []byte, v any) error {
 }
 
 func writeFile(path string, b []byte) error {
-	tmp := filepath.Join(filepath.Dir(path), "."+filepath.Base(path)+".tmp")
-	if err := os.WriteFile(tmp, b, 0o600); err != nil {
+	f, err := os.CreateTemp(filepath.Dir(path), ".tmp-*")
+	if err != nil {
 		return err
 	}
-	return os.Rename(tmp, path)
+	_, err = f.Write(b)
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	if err == nil {
+		err = os.Rename(f.Name(), path)
+	}
+	if err != nil {
+		_ = os.Remove(f.Name())
+	}
+	return err
 }
 
 func Write(dir string, key []byte, p Payload) error {
@@ -221,7 +233,7 @@ func (r *Reader) Read(dir string, key []byte, self string) ([]Payload, error) {
 			continue
 		}
 		info, err := e.Info()
-		if err != nil {
+		if err != nil || !info.Mode().IsRegular() || info.Size() > maxFile {
 			continue
 		}
 		path := filepath.Join(folder, name)
@@ -250,7 +262,10 @@ func download(placeholder string) {
 		return
 	}
 	if bin, err := exec.LookPath("brctl"); err == nil {
-		_ = exec.Command(bin, "download", placeholder).Start()
+		cmd := exec.Command(bin, "download", placeholder)
+		if cmd.Start() == nil {
+			go cmd.Wait()
+		}
 	}
 }
 
@@ -280,7 +295,11 @@ func (r Records) Update(local map[string]json.RawMessage, deletable func(string)
 
 func (r Records) Merge(other Records) bool {
 	changed := false
+	limit := time.Now().Add(maxSkew).UnixMilli()
 	for k, o := range other {
+		if o.M > limit {
+			continue
+		}
 		if cur, ok := r[k]; !ok || wins(o, cur) {
 			r[k] = o
 			changed = true

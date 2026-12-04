@@ -185,6 +185,13 @@ func (s *Shell) answerPrompt(id int, allow bool) {
 	if p == nil {
 		return
 	}
+	if p.tab.Private {
+		s.dropPrompt(func(x *prompt) bool { return x == p })
+		p.answer(allow)
+		s.push()
+		s.settle()
+		return
+	}
 	_ = s.perms.Set(p.origin, p.kinds, allow)
 	settled := map[*prompt]bool{}
 	for _, x := range s.prompts {

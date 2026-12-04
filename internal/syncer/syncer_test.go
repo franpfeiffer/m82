@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"maps"
+	"math"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -161,5 +162,16 @@ func TestCreateUnlockWriteRead(t *testing.T) {
 	other, _ := Create(t.TempDir(), "different")
 	if _, err := new(Reader).Read(dir, other, "me"); err == nil {
 		t.Fatal("read with the wrong key succeeded")
+	}
+}
+
+func TestMergeRejectsFutureRecords(t *testing.T) {
+	r := Records{"settings": {V: []byte(`1`), M: 10, By: "a"}}
+	future := time.Now().Add(48 * time.Hour).UnixMilli()
+	if r.Merge(Records{"settings": {V: []byte(`2`), M: future, By: "b"}, "b:x": {V: []byte(`3`), M: math.MaxInt64}}) {
+		t.Fatal("merge accepted records from the future")
+	}
+	if string(r["settings"].V) != "1" {
+		t.Fatalf("settings = %s", r["settings"].V)
 	}
 }

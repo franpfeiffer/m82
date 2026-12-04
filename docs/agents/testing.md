@@ -20,17 +20,16 @@ Never point a test at a real browser profile.
 
 ## Running a scratch instance
 
-The user's daily copy is `bin/m82.app`, running on their real profile. Leave it alone. Build a separate copy:
+The user's daily copy is `/Applications/m82.app` (installed by Homebrew), running on their real profile. Leave it alone. Build a separate copy:
 
 ```
 T=$SCRATCH/t82
-mkdir -p "$T" && ditto bin/m82.app "$T/m82.app"
+mkdir -p "$T" && ditto /Applications/m82.app "$T/m82.app"
 go build -tags CEF150 -ldflags "-X main.keychain=mock" -o "$T/m82.app/Contents/MacOS/m82" .
 codesign -f -s - "$T/m82.app"
 M82_PROFILE="$SCRATCH/profile" M82_DEBUG_PORT=9333 "$T/m82.app/Contents/MacOS/m82" > "$SCRATCH/run.log" 2>&1 &
 ```
 
-If `bin/m82.app` doesn't exist yet, run `make runtime` and `./scripts/bundle-macos.sh` once, then do the steps above.
 
 - The log lines `NOTREACHED Observers can only be added once` and signature-validation warnings appear on every launch. Ignore them.
 - Run two instances one after another, not at the same time (for example sync device A, then device B). Concurrent instances are unreliable.

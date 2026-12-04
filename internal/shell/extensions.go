@@ -262,7 +262,7 @@ func (s *Shell) extPopup() *extPopup {
 			s.placeExtension()
 		})
 	})
-	route := func(url string, d cefTypes.TCefWindowOpenDisposition) bool {
+	route := func(url string, d cefTypes.TCefWindowOpenDisposition, gesture bool) bool {
 		later(func() {
 			s.closeExtension()
 			s.open(url, true)
@@ -270,7 +270,7 @@ func (s *Shell) extPopup() *extPopup {
 		return true
 	}
 	p.chromium.SetOnOpenUrlFromTab(func(sender lcl.IObject, browser cef.ICefBrowser, frame cef.ICefFrame, url string, d cefTypes.TCefWindowOpenDisposition, gesture bool, result *bool) {
-		*result = route(url, d)
+		*result = route(url, d, gesture)
 	})
 	onBeforePopup(p.chromium, route)
 	p.chromium.CreateBrowserWithStrBVComponentRContextDValue("about:blank", p.view, nil, nil)

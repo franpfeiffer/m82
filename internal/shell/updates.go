@@ -3,6 +3,8 @@ package shell
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"io"
 	"net/http"
 	"runtime"
 	"strconv"
@@ -65,12 +67,18 @@ func latestRelease() (tag, page string, err error) {
 		return "", "", err
 	}
 	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return "", "", errors.New(resp.Status)
+	}
 	var r struct {
 		Tag  string `json:"tag_name"`
 		Page string `json:"html_url"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&r); err != nil {
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&r); err != nil {
 		return "", "", err
+	}
+	if !strings.HasPrefix(r.Page, "https://github.com/franpfeiffer/m82/") {
+		return "", "", errors.New("unexpected release page")
 	}
 	return r.Tag, r.Page, nil
 }

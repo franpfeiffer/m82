@@ -5,7 +5,7 @@ on:
     tags: ["v*"]
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: release-${{ github.ref }}
@@ -27,15 +27,15 @@ jobs:
       run:
         shell: bash
     env:
-      MACOS_CERTIFICATE: ${{ secrets.MACOS_CERTIFICATE }}
+      MACOS_CERTIFICATE: ${{ matrix.os == 'darwin' && secrets.MACOS_CERTIFICATE || '' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
 
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff
         with:
           go-version-file: go.mod
 
-      - uses: actions/cache@v4
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
         with:
           path: runtime/${{ matrix.os }}-${{ matrix.arch }}
           key: runtime-${{ matrix.os }}-${{ matrix.arch }}-${{ hashFiles('scripts/runtime.sh') }}
@@ -59,13 +59,13 @@ jobs:
       - name: package
         env:
           SIGN_IDENTITY: ${{ matrix.os == 'darwin' && secrets.MACOS_SIGN_IDENTITY || '' }}
-          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
-          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
-          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
-          APPLE_ID: ${{ secrets.APPLE_ID }}
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
-          MACOS_PROVISIONING_PROFILE: ${{ secrets.MACOS_PROVISIONING_PROFILE }}
+          APPLE_API_KEY: ${{ matrix.os == 'darwin' && secrets.APPLE_API_KEY || '' }}
+          APPLE_API_KEY_ID: ${{ matrix.os == 'darwin' && secrets.APPLE_API_KEY_ID || '' }}
+          APPLE_API_ISSUER: ${{ matrix.os == 'darwin' && secrets.APPLE_API_ISSUER || '' }}
+          APPLE_ID: ${{ matrix.os == 'darwin' && secrets.APPLE_ID || '' }}
+          APPLE_TEAM_ID: ${{ matrix.os == 'darwin' && secrets.APPLE_TEAM_ID || '' }}
+          APPLE_APP_PASSWORD: ${{ matrix.os == 'darwin' && secrets.APPLE_APP_PASSWORD || '' }}
+          MACOS_PROVISIONING_PROFILE: ${{ matrix.os == 'darwin' && secrets.MACOS_PROVISIONING_PROFILE || '' }}
         run: |
           if [[ "${{ matrix.os }}" == darwin && -n "$MACOS_PROVISIONING_PROFILE" ]]; then
             export PROVISIONING_PROFILE="$RUNNER_TEMP/m82.provisionprofile"
@@ -73,7 +73,7 @@ jobs:
           fi
           ./scripts/package.sh "${{ matrix.os }}" "${{ matrix.arch }}" "${GITHUB_REF_NAME#v}"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: dist-${{ matrix.os }}-${{ matrix.arch }}
           path: |
@@ -88,12 +88,14 @@ jobs:
     needs: build
     if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
+    permissions:
+      contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           ref: ${{ github.event.repository.default_branch }}
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
           pattern: dist-*
           path: dist

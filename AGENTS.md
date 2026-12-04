@@ -16,7 +16,7 @@ Read before working:
 - The build tag `CEF150` is required. Use `make vet` and `make test`; plain `go vet ./...` fails with `undefined: cef.IChromium_150`.
 - After touching platform files, also run `GOOS=windows GOARCH=amd64 go vet -tags CEF150 ./internal/...` and the same with `GOOS=linux`.
 - Never use the user's real profile or real browser data (m82, Zen, Chrome, Safari, ...). Run m82 with `M82_PROFILE` pointing at a scratch directory, and test importers with synthetic fixtures.
-- The user runs `bin/m82.app` daily. Never rebuild over it or kill it while testing. See testing.md for the test-copy workflow.
+- The user runs `/Applications/m82.app` daily. Never rebuild over it or kill it while testing. See testing.md for the test-copy workflow.
 - Never read, print or commit signing material: `.p8`, `.p12`, keys, passwords, `~/.m82-signing/`.
 - Commit only when asked. Never add a `Co-Authored-By` line.
 - The user creates and pushes tags unless they ask you to. Ask before deleting or re-pushing a tag.

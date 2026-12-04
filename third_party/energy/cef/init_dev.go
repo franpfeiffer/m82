@@ -19,7 +19,6 @@ import (
 	"github.com/energye/lcl/api/libname"
 	"github.com/energye/lcl/tool"
 	"github.com/energye/lcl/tool/exec"
-	"os"
 	"path"
 	"path/filepath"
 )
@@ -46,15 +45,6 @@ func loadLibENERGYRuntime() {
 				if cfg := config.GConfig; cfg != nil {
 					// dev: cef frameworks/libenergy.dll
 					libPath = filepath.Join(cfg.ChromiumPath(), libname.GetDLLName())
-				}
-				if !tool.IsExist(libPath) {
-					if tempPath := filepath.Join(os.TempDir(), libname.GetDLLName()); tool.IsExist(tempPath) {
-						// Try to Get from Temp Directory
-						libPath = tempPath
-					} else {
-						// Fallback to Relative Directory
-						libPath = libname.GetDLLName()
-					}
 				}
 			}
 		}

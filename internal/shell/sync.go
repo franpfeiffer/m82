@@ -369,7 +369,7 @@ func (s *Shell) syncApply(ss *syncSession) {
 	marks := map[string]string{}
 	for url, v := range r.Live("b:") {
 		var x syncBookmark
-		if json.Unmarshal(v, &x) == nil {
+		if webURL(url) && json.Unmarshal(v, &x) == nil {
 			marks[url] = x.T
 		}
 	}
@@ -380,7 +380,7 @@ func (s *Shell) syncApply(ss *syncSession) {
 	visits := map[string]store.Visit{}
 	for url, v := range r.Live("h:") {
 		var x syncVisit
-		if json.Unmarshal(v, &x) == nil {
+		if webURL(url) && json.Unmarshal(v, &x) == nil {
 			visits[url] = store.Visit{URL: url, Title: x.T, Count: x.C, Last: x.L}
 		}
 	}
@@ -491,7 +491,7 @@ func (s *Shell) syncPins(r syncer.Records) bool {
 	}
 	slices.Sort(urls)
 	for _, u := range urls {
-		if have[u] {
+		if have[u] || !webURL(u) {
 			continue
 		}
 		var x syncBookmark
@@ -525,7 +525,7 @@ func (s *Shell) remoteTabItems(q string, n int) []item {
 			if len(out) >= n {
 				return out
 			}
-			if strings.Contains(strings.ToLower(t.Title), q) || strings.Contains(strings.ToLower(t.URL), q) {
+			if webURL(t.URL) && (strings.Contains(strings.ToLower(t.Title), q) || strings.Contains(strings.ToLower(t.URL), q)) {
 				out = append(out, item{Kind: "remote", Title: t.Title, URL: t.URL, Label: "On " + p.Name})
 			}
 		}
