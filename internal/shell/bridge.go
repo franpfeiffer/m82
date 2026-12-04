@@ -134,10 +134,10 @@ func (u *uiView) focus() {
 	u.chromium.SetFocus(true)
 }
 
-func later(fn func()) {
+func post(fn func(), delay int64) {
 	task := cef.NewEngTask()
 	task.SetOnTaskExecute(fn)
 	task = cef.AsEngTask(task.AsIntfTask())
-	cef.MiscFunc.CefPostTask(cefTypes.TID_UI, task)
+	cef.MiscFunc.CefPostDelayedTask(cefTypes.TID_UI, task, delay)
 	task.Release()
 }

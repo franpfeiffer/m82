@@ -108,6 +108,7 @@ func New(st *store.Store, ui fs.FS, quit func(), version string) *Shell {
 }
 
 func (s *Shell) Start() {
+	pump()
 	s.startBlocker()
 	s.owner = lcl.NewComponent(nil)
 	s.dark = systemDark()
@@ -230,7 +231,7 @@ func (s *Shell) place() {
 	}
 	w := s.settings.SidebarWidth
 	s.sideOV.SetBounds(cef.TCefRect{X: s.width - w, Y: 0, Width: w, Height: s.height})
-	s.sideOV.SetVisible(!s.settings.SidebarCollapsed || s.peeking)
+	show(s.sideOV, !s.settings.SidebarCollapsed || s.peeking)
 
 	area := s.width
 	if !s.settings.SidebarCollapsed {
@@ -238,7 +239,7 @@ func (s *Shell) place() {
 	}
 	pw := max(min(int32(680), area-4*gap), 240)
 	s.paletteOV.SetBounds(cef.TCefRect{X: max((area-pw)/2, gap), Y: s.height / 6, Width: pw, Height: s.paletteH})
-	s.paletteOV.SetVisible(s.paletteOpen)
+	show(s.paletteOV, s.paletteOpen)
 	s.placeExtension()
 	s.placeGlance()
 }
@@ -366,4 +367,10 @@ func (s *Shell) canClose(sender lcl.IObject, w cef.ICefWindow, result *bool) {
 		_ = s.history.Flush()
 	}
 	*result = true
+}
+
+func show(ov cef.ICefOverlayController, on bool) {
+	if ov.IsVisible() != on {
+		ov.SetVisible(on)
+	}
 }

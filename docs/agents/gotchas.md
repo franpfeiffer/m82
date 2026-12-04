@@ -3,10 +3,12 @@
 Each of these cost a debugging round. Most crash the app with no log.
 
 - **Dangling callbacks.** energy frees CEF objects passed to an event as soon as the handler returns. To answer later, call `cb.Wrap()` inside the handler to keep the raw pointer, then call `cef.PermissionPromptCallbackRef.UnWrap(raw)` (or `MediaAccessCallbackRef`) when answering.
+- **Native calls off the main thread on Linux.** The Linux build has cgo off, so Go creates its threads with raw `clone` and they have no glibc thread state. Calling CEF or libenergy from a goroutine, even `CefPostTask`, segfaults at some point. On Linux, `later()` only queues the function, and `pump()`, a self-rescheduling UI-thread task started in `Start`, runs the queue every 10ms. Never call energy from a goroutine; go through `later()`. The Chromium "Observers can only be added once" error at startup is harmless.
 - **Popup and DevTools views** must be added to a panel m82 owns, or they get freed.
 - **`RunFileDialog`** through energy kills the process. Use the native `pickFile`, `pickFolder` and `askSecret` helpers instead.
 - **Overlays.**
   - A transparent BrowserView renders black. Glance dims the page by injecting a veil div into the tab.
+  - Show or hide them through `show(ov, on)`. On Linux, `SetVisible(true)` on an overlay that is already visible activates it again. That steals keyboard focus (the command bar lost typing after one key) and re-activates the window, so tiling window managers jump back to m82's workspace.
   - `DestroyOverlay()` leaks the browser inside it. Close it with `CloseBrowser(true)`, return `CbaClose` from OnClose, and destroy the overlay in OnBeforeClose.
 - **Chrome-style views.** Only one per window, and it must be added first. All `chrome://` pages share it. Extension popups only see Chrome's tab model, which contains just that one tab.
 - **Zoom.** `IncZoomStep` counts from 100% and ignores the saved per-host zoom. m82 steps through Chrome's presets from `host.GetZoomLevel()` (`nextZoom`, tested).

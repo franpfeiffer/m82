@@ -393,6 +393,9 @@ func (s *Shell) focusFind() {
 	}
 	s.side.emit("find", nil)
 	later(func() {
+		if !s.mayFocus() {
+			return
+		}
 		size := s.sideOV.GetSize()
 		keyChild(size.Width, size.Height)
 		s.side.focus()

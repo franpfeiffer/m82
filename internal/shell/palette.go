@@ -58,6 +58,9 @@ func (s *Shell) openPalette(mode string) {
 	s.palette.emit("open", map[string]any{"mode": mode, "text": text, "items": items})
 	later(func() {
 		later(func() {
+			if !s.mayFocus() {
+				return
+			}
 			size := s.paletteOV.GetSize()
 			keyChild(size.Width, size.Height)
 			s.palette.focus()

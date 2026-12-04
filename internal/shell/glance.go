@@ -51,9 +51,9 @@ func (s *Shell) openGlance(from *Tab, url string) {
 	s.dim(true)
 	s.glanceBar()
 	s.place()
-	s.glanceBarOV.SetVisible(true)
+	show(s.glanceBarOV, true)
 	later(func() {
-		if s.glance != g {
+		if s.glance != g || !s.mayFocus() {
 			return
 		}
 		size := g.ov.GetSize()
@@ -147,7 +147,7 @@ func (s *Shell) placeGlance() {
 	h := bottom - 12 - y
 	s.glanceBarOV.SetBounds(cef.TCefRect{X: x, Y: y, Width: w, Height: glanceBarHeight})
 	g.ov.SetBounds(cef.TCefRect{X: x, Y: y + glanceBarHeight, Width: w, Height: h - glanceBarHeight})
-	g.ov.SetVisible(true)
+	show(g.ov, true)
 }
 
 func (s *Shell) glanceKey(browser cef.ICefBrowser, key int32, m keyMods) (func(), bool) {

@@ -228,8 +228,11 @@ func (s *Shell) openExtension(id string) {
 	p.size = cef.TCefSize{Width: 360, Height: 240}
 	p.chromium.LoadURLWithStrFrame("chrome-extension://"+id+"/"+e.Popup, p.chromium.Browser().GetMainFrame())
 	s.placeExtension()
-	p.overlay.SetVisible(true)
+	show(p.overlay, true)
 	later(func() {
+		if !s.mayFocus() {
+			return
+		}
 		size := p.overlay.GetSize()
 		keyChild(size.Width, size.Height)
 		p.view.RequestFocus()

@@ -619,7 +619,14 @@ func (s *Shell) popup(browser cef.ICefBrowser) bool {
 	return true
 }
 
+func (s *Shell) mayFocus() bool {
+	return mac || s.win.IsActive()
+}
+
 func (s *Shell) focusContent() {
+	if !s.mayFocus() {
+		return
+	}
 	keyMain()
 	if s.active != nil && s.active.view != nil {
 		s.active.view.RequestFocus()
