@@ -186,7 +186,7 @@ var (
 )
 
 func init() {
-	tmpLibs := []string{linux.Libwebkit2gtk4_0_37, linux.Libwebkit2gtk4_0}
+	tmpLibs := []string{linux.Libwebkit2gtk4_0_37, linux.Libwebkit2gtk4_0, linux.Libwebkit2gtk4_1_0, linux.Libwebkit2gtk4_1}
 	//tmpLibs := []string{linux.Libwebkit2gtk4_1_0, linux.Libwebkit2gtk4_0_37}
 	for _, lib := range tmpLibs {
 		webkit2gtk4_x = linux.LibLoad(lib)
@@ -194,11 +194,14 @@ func init() {
 			switch lib {
 			case linux.Libwebkit2gtk4_0_37, linux.Libwebkit2gtk4_0:
 				Wkv = wvTypes.Wkv4_0
-			case linux.Libwebkit2gtk4_1_0:
+			case linux.Libwebkit2gtk4_1_0, linux.Libwebkit2gtk4_1:
 				Wkv = wvTypes.Wkv4_1
 			}
 			break
 		}
+	}
+	if webkit2gtk4_x == nil {
+		return
 	}
 	webkit2gtk4_x.Table = []*imports.Table{
 		imports.NewTable("webkit_web_view_set_background_color", 0),
