@@ -20,3 +20,4 @@ Each of these cost a debugging round. Most crash the app with no log.
 - **History.** Chromium's own history records every browser in the global context. UI views use `s.uiCtx`, an in-memory context, for that reason.
 - **Native menu.** Key equivalents also arrive through `onPreKey`, which consumes them. Don't handle a shortcut in both places.
 - **Codecs and DRM.** The runtime is Spotify's CEF minimal build: no H.264, AAC or HEVC, and Widevine returns `NotSupportedError`. VP9, AV1 and Opus work, so YouTube does. Netflix, HBO and similar sites cannot work without a custom CEF build plus Widevine/VMP approval from Google. That's out of scope.
+- Overlays (sidebar, palette, glance bar) are child NSWindows. After `keyMain()` hands focus back to the page, macOS would swallow the next click on an overlay as a window-activation click. `m82_click_through` (a local mouse-down monitor) makes the child window key first so single clicks work.

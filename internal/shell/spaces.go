@@ -65,6 +65,12 @@ func (s *Shell) cycleSpace(delta int) {
 	s.switchSpace(s.spaces[i].ID)
 }
 
+func (s *Shell) nthSpace(n int) {
+	if n < len(s.spaces) {
+		s.switchSpace(s.spaces[n].ID)
+	}
+}
+
 func (s *Shell) newSpace() {
 	id := 0
 	for _, w := range s.spaces {

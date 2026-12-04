@@ -30,6 +30,19 @@ static int m82_key_child(int width, int height) {
 	return 0;
 }
 
+static void m82_click_through(void) {
+	static dispatch_once_t once;
+	dispatch_once(&once, ^{
+		[NSEvent addLocalMonitorForEventsMatchingMask:NSEventMaskLeftMouseDown | NSEventMaskRightMouseDown | NSEventMaskOtherMouseDown handler:^NSEvent *(NSEvent *e) {
+			NSWindow *w = e.window;
+			if (w && w.parentWindow && !w.isKeyWindow && w.canBecomeKeyWindow) {
+				[w makeKeyWindow];
+			}
+			return e;
+		}];
+	});
+}
+
 static void m82_key_main(void) {
 	for (NSWindow *w in NSApp.windows) {
 		if (w.childWindows.count > 0 && w.isVisible) {
@@ -320,6 +333,7 @@ func installMenu(spec string) {
 	defer C.free(unsafe.Pointer(cs))
 	C.m82_install_menu(cs)
 	C.m82_prepare_window()
+	C.m82_click_through()
 }
 
 func menuActions() []string {

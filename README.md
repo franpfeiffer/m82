@@ -47,11 +47,13 @@ scoop install m82/m82
 | ⌘F, ⌘G / ⌘⇧G | find in page, next / previous |
 | ⌘+ ⌘− ⌘0 | zoom, remembered per site (click the % badge to reset) |
 | ⌘S | collapse or expand the sidebar (hover the right edge to peek) |
+| drag the sidebar's inner edge | resize the sidebar (double-click the edge to reset) |
 | ⌘D | bookmark / unbookmark page |
 | ⌘⇧D | pin / unpin tab (or double-click it) |
 | ⌘⇧M | mute / unmute tab |
 | ⌘⇧\ | split view with the previous tab / leave split view |
 | ⌘⌥↑ ⌘⌥↓ | previous / next workspace |
+| ⌃1–9 (Alt+1–9 on Windows/Linux) | go to workspace N |
 | ⌘, ⌘Y ⌘⇧J | Chromium settings, history, downloads |
 | ⌘⌥I, F12 | devtools |
 | ⌃⌘F | full screen |

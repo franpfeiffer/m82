@@ -314,6 +314,8 @@ func (s *Shell) onSidebar(m message) {
 		}
 	case "toggleSidebar":
 		s.toggleSidebar()
+	case "sidebarWidth":
+		s.resizeSidebar(m.Width, m.Mode == "done")
 	case "page":
 		s.open(m.URL, true)
 	case "find":

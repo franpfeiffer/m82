@@ -42,6 +42,11 @@ func (s *Shell) menuGroups() []menuGroup {
 		{"Close Window", "closewindow", "w", modCmd | modShift},
 		sep,
 	}
+	var spaces []menuEntry
+	for i := range 9 {
+		n := strconv.Itoa(i + 1)
+		spaces = append(spaces, menuEntry{"Space " + n, "spacen:" + strconv.Itoa(i), n, modCtrl})
+	}
 	for _, src := range importer.Sources() {
 		file = append(file, menuEntry{"Import from " + src.Name, "import:" + src.Name, "", 0})
 	}
@@ -102,11 +107,12 @@ func (s *Shell) menuGroups() []menuGroup {
 		{"Bookmarks", []menuEntry{
 			{"Bookmark This Page", "bookmark", "d", modCmd},
 		}},
-		{"Spaces", []menuEntry{
+		{"Spaces", append([]menuEntry{
 			{"New Space", "space:new", "", 0},
 			{"Next Space", "space:1", keyDown, modCmd | modAlt},
 			{"Previous Space", "space:-1", keyUp, modCmd | modAlt},
-		}},
+			sep,
+		}, spaces...)},
 		{"Tools", []menuEntry{
 			{"Downloads", "downloads", "j", modCmd | modShift},
 			{"Extensions", "extensions", "", 0},
@@ -202,6 +208,8 @@ func (s *Shell) onMenu(action string) {
 		s.open("chrome://history", true)
 	case "bookmark":
 		s.bookmark()
+	case "spacen":
+		s.nthSpace(n)
 	case "space":
 		if arg == "new" {
 			s.newSpace()

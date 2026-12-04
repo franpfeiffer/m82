@@ -330,8 +330,13 @@ function renderSpaces() {
       return input;
     }
     const b = document.createElement("button");
-    b.textContent = w.name;
-    b.title = w.private ? "Private tabs aren't saved to history (⌘⇧N)" : `${w.name} (⌘⌥↑ ⌘⌥↓)`;
+    if (w.private) {
+      b.textContent = w.name;
+    } else {
+      b.className = "n";
+      b.textContent = (state.spaces || []).indexOf(w) + 1;
+    }
+    b.title = w.private ? "Private tabs aren't saved to history (⌘⇧N)" : `${w.name} (⌃${b.textContent})`;
     b.classList.toggle("private", !!w.private);
     b.setAttribute("aria-current", String(w.id === state.space));
     b.onclick = () => send("space", { id: w.id });
@@ -448,7 +453,6 @@ $("#findClose").onclick = closeFind;
 $("#address").onclick = () => send("palette", { mode: "url" });
 $("#zoom").onclick = (e) => { e.stopPropagation(); send("zoomReset"); };
 $("#star").onclick = (e) => { e.stopPropagation(); send("bookmark"); };
-$("#new").onclick = () => send("palette", { mode: "new" });
 $("#back").onclick = () => send("back");
 $("#forward").onclick = () => send("forward");
 $("#reload").onclick = () => send("reload");
@@ -485,3 +489,30 @@ document.querySelectorAll("footer [data-page]").forEach((b) => {
   });
   send("ready");
 })();
+
+const resizeEl = $("#resize");
+let resizing = null;
+resizeEl.addEventListener("pointerdown", (e) => {
+  if (e.button !== 0) return;
+  e.preventDefault();
+  resizeEl.setPointerCapture(e.pointerId);
+  resizing = { x: e.screenX, w: innerWidth, next: 0, frame: 0 };
+});
+resizeEl.addEventListener("pointermove", (e) => {
+  if (!resizing) return;
+  resizing.next = Math.round(resizing.w + resizing.x - e.screenX);
+  if (resizing.frame) return;
+  resizing.frame = requestAnimationFrame(() => {
+    if (!resizing) return;
+    resizing.frame = 0;
+    send("sidebarWidth", { width: resizing.next });
+  });
+});
+const endResize = () => {
+  if (!resizing) return;
+  if (resizing.next) send("sidebarWidth", { width: resizing.next, mode: "done" });
+  resizing = null;
+};
+resizeEl.addEventListener("pointerup", endResize);
+resizeEl.addEventListener("pointercancel", endResize);
+resizeEl.addEventListener("dblclick", () => send("sidebarWidth", { width: 260, mode: "done" }));

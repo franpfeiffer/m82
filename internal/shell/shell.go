@@ -13,9 +13,11 @@ import (
 )
 
 const (
-	gap       = 8
-	edge      = 6
-	maxClosed = 25
+	gap        = 8
+	edge       = 6
+	maxClosed  = 25
+	minSidebar = 180
+	maxSidebar = 600
 )
 
 type Shell struct {
@@ -268,6 +270,19 @@ func (s *Shell) toggleSidebar() {
 	s.apply()
 	s.push()
 	s.settle()
+}
+
+func (s *Shell) resizeSidebar(w int32, done bool) {
+	w = min(max(w, minSidebar), maxSidebar, s.width/2)
+	if w != s.settings.SidebarWidth {
+		s.settings.SidebarWidth = w
+		s.spacer.InvalidateLayout()
+		s.win.Layout()
+		s.place()
+	}
+	if done {
+		_ = s.store.SaveSettings(s.settings)
+	}
 }
 
 func (s *Shell) settle() {

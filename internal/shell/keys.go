@@ -95,6 +95,13 @@ func (s *Shell) onPreKey(sender lcl.IObject, browser cef.ICefBrowser, e cef.TCef
 	later(run)
 }
 
+func spaceKey(m keyMods) bool {
+	if mac {
+		return m.ctrl && !m.mod && !m.alt && !m.shift
+	}
+	return m.alt && !m.ctrl && !m.shift
+}
+
 func edit(browser cef.ICefBrowser, key int32, shift bool) bool {
 	frame := browser.GetFocusedFrame()
 	if frame == nil || !frame.IsValid() {
@@ -141,6 +148,12 @@ func (s *Shell) shortcut(key int32, m keyMods) func() {
 		return s.back
 	case !mac && m.alt && !m.mod && key == vkRight:
 		return s.forward
+	case spaceKey(m) && key >= '1' && key <= '9':
+		n := int(key - '1')
+		return func() { s.nthSpace(n) }
+	case spaceKey(m) && key >= vkNumpad1 && key <= vkNumpad9:
+		n := int(key - vkNumpad1)
+		return func() { s.nthSpace(n) }
 	case !m.mod:
 		return nil
 	case m.alt && key == vkLeft:
