@@ -97,6 +97,7 @@ type Shell struct {
 	undocking    int
 	closing      bool
 	built        bool
+	popups       []cef.ICEFWindowComponent
 }
 
 func New(st *store.Store, ui fs.FS, quit func(), version string) *Shell {

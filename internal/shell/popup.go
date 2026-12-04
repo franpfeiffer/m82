@@ -1,6 +1,7 @@
 package shell
 
 import (
+	"slices"
 	"sync"
 
 	cefbase "github.com/energye/cef/base"
@@ -9,6 +10,7 @@ import (
 	"github.com/energye/lcl/api"
 	"github.com/energye/lcl/api/imports"
 	"github.com/energye/lcl/base"
+	"github.com/energye/lcl/lcl"
 )
 
 var popupAPI = sync.OnceValue(func() *imports.Imports {
@@ -32,4 +34,26 @@ func onBeforePopup(c cef.IChromium_150, handle func(url string, d cefTypes.TCefW
 		*(*bool)(cefbase.GetPtr(arg(14))) = handle(url, d, arg(7) != 0)
 	})
 	base.SetEvent(raw, 0, popupAPI(), api.MakeEventDataPtr(cb))
+}
+
+func (s *Shell) popupWindow(popup cef.ICefBrowserView) {
+	w := cef.NewWindowComponent(s.owner)
+	s.popups = append(s.popups, w)
+	w.SetOnWindowCreated(func(sender lcl.IObject, win cef.ICefWindow) {
+		w.SetToFillLayout()
+		w.AddChildView(popup)
+		w.Show()
+		popup.RequestFocus()
+	})
+	w.SetOnGetInitialBounds(func(sender lcl.IObject, win cef.ICefWindow, r *cef.TCefRect) {
+		width, height := min(int32(520), s.width), min(int32(700), s.height)
+		*r = cef.TCefRect{X: s.screenX + (s.width-width)/2, Y: s.screenY + (s.height-height)/2, Width: width, Height: height}
+	})
+	w.SetOnCanResize(func(sender lcl.IObject, win cef.ICefWindow, r *bool) { *r = true })
+	w.SetOnCanMinimize(func(sender lcl.IObject, win cef.ICefWindow, r *bool) { *r = true })
+	w.SetOnCanClose(func(sender lcl.IObject, win cef.ICefWindow, r *bool) { *r = true })
+	w.SetOnWindowDestroyed(func(sender lcl.IObject, win cef.ICefWindow) {
+		later(func() { s.popups = slices.DeleteFunc(s.popups, func(x cef.ICEFWindowComponent) bool { return x == w }) })
+	})
+	w.CreateTopLevelWindow()
 }

@@ -248,7 +248,12 @@ func (s *Shell) makeView(url string, chrome bool, ctx cef.ICefRequestContext, de
 	})
 	v.SetOnPopupBrowserViewCreated(func(sender lcl.IObject, bv, popup cef.ICefBrowserView, devtools bool, result *bool) {
 		t := s.tabOf(c)
-		if !devtools || t == nil {
+		if !devtools {
+			*result = true
+			s.popupWindow(popup)
+			return
+		}
+		if t == nil {
 			return
 		}
 		*result = true
