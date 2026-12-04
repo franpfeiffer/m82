@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"strings"
+	"time"
 )
 
 func cursor() (int32, int32, bool) {
@@ -41,8 +42,28 @@ func setClipboard(text string) {
 	}
 }
 
-func defaultBrowser() (supported, current bool) {
-	return false, false
+var browserCheck struct {
+	at                 time.Time
+	supported, current bool
 }
 
-func makeDefaultBrowser() {}
+func defaultBrowser() (supported, current bool) {
+	if time.Since(browserCheck.at) < time.Minute {
+		return browserCheck.supported, browserCheck.current
+	}
+	browserCheck.at = time.Now()
+	path, err := exec.LookPath("xdg-settings")
+	if err != nil {
+		browserCheck.supported, browserCheck.current = false, false
+		return false, false
+	}
+	out, err := exec.Command(path, "get", "default-web-browser").Output()
+	browserCheck.supported, browserCheck.current = true, err == nil && strings.TrimSpace(string(out)) == "m82.desktop"
+	return browserCheck.supported, browserCheck.current
+}
+
+func makeDefaultBrowser() {
+	if path, err := exec.LookPath("xdg-settings"); err == nil && exec.Command(path, "set", "default-web-browser", "m82.desktop").Run() == nil {
+		browserCheck.at = time.Time{}
+	}
+}

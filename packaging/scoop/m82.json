@@ -10,7 +10,7 @@
         }
     },
     "bin": "m82.exe",
-    "shortcuts": [["m82.exe", "m82"]],
+    "shortcuts": [["m82.exe", "m82", "", "m82.ico"]],
     "checkver": {
         "github": "https://github.com/{{REPO}}"
     },

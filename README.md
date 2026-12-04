@@ -28,6 +28,8 @@ scoop bucket add m82 https://github.com/franpfeiffer/m82
 scoop install m82/m82
 ```
 
+On Linux, the first launch adds m82 to your app launcher (a `.desktop` entry in `~/.local/share/applications`). On Windows, Scoop adds a Start Menu shortcut, and the first launch registers m82 so it shows up in Settings → Default apps.
+
 ## Shortcuts
 
 ⌘ on macOS, Ctrl on Windows/Linux. They work wherever focus is.

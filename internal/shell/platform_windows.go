@@ -5,6 +5,8 @@ package shell
 import (
 	"syscall"
 	"unsafe"
+
+	"golang.org/x/sys/windows/registry"
 )
 
 var (
@@ -68,7 +70,13 @@ func setClipboard(text string) {
 }
 
 func defaultBrowser() (supported, current bool) {
-	return true, false
+	k, err := registry.OpenKey(registry.CURRENT_USER, `Software\Microsoft\Windows\Shell\Associations\UrlAssociations\https\UserChoice`, registry.QUERY_VALUE)
+	if err != nil {
+		return true, false
+	}
+	defer k.Close()
+	id, _, err := k.GetStringValue("ProgId")
+	return true, err == nil && id == "m82URL"
 }
 
 func makeDefaultBrowser() {

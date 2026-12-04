@@ -56,6 +56,7 @@ case "$os" in
   linux)
     dir="$(stage)"
     CGO_ENABLED=0 GOOS=linux GOARCH="$arch" go build -tags CEF150 -trimpath -ldflags "$ldflags" -o "$dir/m82" .
+    cp "$root/assets/icon-scope.svg" "$dir/m82.svg"
     out="$dist/$name.tar.gz"
     tar -C "$dist" -czf "$out" "$name"
     rm -rf "$dir"
@@ -63,6 +64,7 @@ case "$os" in
   windows)
     dir="$(stage)"
     CGO_ENABLED=0 GOOS=windows GOARCH="$arch" go build -tags CEF150 -trimpath -ldflags "$ldflags -H windowsgui" -o "$dir/m82.exe" .
+    cp "$root/assets/m82.ico" "$dir/m82.ico"
     out="$dist/$name.zip"
     rm -f "$out"
     (cd "$dist" && 7z a -tzip -mx=9 "$name.zip" "$name" >/dev/null)
