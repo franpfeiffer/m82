@@ -234,6 +234,8 @@ func (s *Shell) onSidebar(m message) {
 		s.onNotice(m.ID, m.Allow)
 	case "savePassword":
 		s.answerSave(m.ID, m.Mode)
+	case "fillPassword":
+		s.answerFill(m.ID)
 	case "palette":
 		s.openPalette(m.Mode)
 	case "select":

@@ -2,6 +2,7 @@ package shell
 
 import (
 	"encoding/json"
+	"net/url"
 
 	"github.com/energye/cef/cef"
 	cefTypes "github.com/energye/cef/cef/types"
@@ -21,12 +22,27 @@ type savePrompt struct {
 	pass   string
 }
 
+type fillOffer struct {
+	Host  string   `json:"host"`
+	Users []string `json:"users"`
+
+	tab       *Tab
+	origin    string
+	dismissed bool
+}
+
 func (s *Shell) handlePasswords(c cef.IChromium_150) {
 	c.SetOnLoadEnd(func(sender lcl.IObject, browser cef.ICefBrowser, frame cef.ICefFrame, status int32) {
 		if !frame.IsMain() || !owns(c, browser) || s.captureJS == "" {
 			return
 		}
 		u := frame.GetUrl()
+		later(func() {
+			if t := s.tabOf(c); t != nil && t.Audible {
+				t.Audible = false
+				s.push()
+			}
+		})
 		if site := siteOf(u); len(site) > 7 && (site[:7] == "http://" || site[:8] == "https://") {
 			frame.ExecuteJavaScript(s.captureJS, u, 0)
 			frame.ExecuteJavaScript(s.glanceJS, u, 0)
@@ -46,7 +62,15 @@ func (s *Shell) handlePasswords(c cef.IChromium_150) {
 		case "credential":
 			later(func() { s.captured(c, origin, m.User, m.Pass) })
 		case "fill":
-			s.fill(frame, origin)
+			later(func() { s.offerFill(c, origin) })
+		case "audible":
+			on := m.Allow
+			later(func() {
+				if t := s.tabOf(c); t != nil && t.Audible != on && !t.Chrome {
+					t.Audible = on
+					s.push()
+				}
+			})
 		case "glance":
 			url := m.URL
 			later(func() { s.openGlance(s.tabOf(c), url) })
@@ -56,7 +80,7 @@ func (s *Shell) handlePasswords(c cef.IChromium_150) {
 
 func (s *Shell) captured(c cef.IChromium_150, origin, user, pass string) {
 	t := s.tabOf(c)
-	if t == nil || t.Private || origin == "" {
+	if t == nil || t.Private || !secure(origin) {
 		return
 	}
 	if pass == "" {
@@ -89,16 +113,67 @@ func (s *Shell) captured(c cef.IChromium_150, origin, user, pass string) {
 	s.push()
 }
 
-func (s *Shell) fill(frame cef.ICefFrame, origin string) {
-	creds, err := s.vault.Lookup(origin)
-	if err != nil || len(creds) == 0 || s.fillJS == "" {
+func secure(origin string) bool {
+	u, err := url.Parse(origin)
+	if err != nil {
+		return false
+	}
+	h := u.Hostname()
+	return u.Scheme == "https" || u.Scheme == "http" && (h == "localhost" || h == "127.0.0.1" || h == "::1")
+}
+
+func (s *Shell) offerFill(c cef.IChromium_150, origin string) {
+	t := s.tabOf(c)
+	if t == nil || t.Private || !secure(origin) || siteOf(t.URL) != origin {
 		return
 	}
-	c := creds[0]
-	user, _ := json.Marshal(c.Username)
-	pass, _ := json.Marshal(c.Password)
-	frame.ExecuteJavaScript(s.fillJS+"("+string(user)+","+string(pass)+")", frame.GetUrl(), 0)
-	go s.vault.Touch(origin, c.Username)
+	if o := s.offer; o != nil && o.tab == t && o.origin == origin {
+		return
+	}
+	creds, err := s.vault.Lookup(origin)
+	if err != nil || len(creds) == 0 {
+		return
+	}
+	users := make([]string, len(creds))
+	for i, c := range creds {
+		users[i] = c.Username
+	}
+	s.offer = &fillOffer{Host: displayHost(origin), Users: users, tab: t, origin: origin}
+	if t == s.active {
+		s.revealPrompt()
+	}
+	s.push()
+}
+
+func (s *Shell) currentFill() *fillOffer {
+	if o := s.offer; o != nil && !o.dismissed && o.tab == s.active && siteOf(o.tab.URL) == o.origin {
+		return o
+	}
+	return nil
+}
+
+func (s *Shell) answerFill(i int) {
+	o := s.currentFill()
+	if o == nil {
+		return
+	}
+	o.dismissed = true
+	if i >= 0 && i < len(o.Users) && o.tab.chromium != nil && s.fillJS != "" {
+		if f := o.tab.chromium.Browser().GetMainFrame(); f != nil && siteOf(f.GetUrl()) == o.origin {
+			creds, _ := s.vault.Lookup(o.origin)
+			for _, c := range creds {
+				if c.Username == o.Users[i] {
+					user, _ := json.Marshal(c.Username)
+					pass, _ := json.Marshal(c.Password)
+					f.ExecuteJavaScript(s.fillJS+"("+string(user)+","+string(pass)+")", f.GetUrl(), 0)
+					go s.vault.Touch(o.origin, c.Username)
+					break
+				}
+			}
+		}
+	}
+	s.push()
+	s.settle()
 }
 
 func (s *Shell) currentSave() *savePrompt {
@@ -132,6 +207,9 @@ func (s *Shell) answerSave(id int, op string) {
 }
 
 func (s *Shell) dropSaves(t *Tab) {
+	if s.offer != nil && s.offer.tab == t {
+		s.offer = nil
+	}
 	kept := s.saves[:0]
 	for _, p := range s.saves {
 		if p.tab != t {

@@ -64,6 +64,7 @@ type state struct {
 	Bookmarked bool              `json:"bookmarked"`
 	Prompt     *promptState      `json:"prompt,omitempty"`
 	Save       *savePrompt       `json:"save,omitempty"`
+	Fill       *fillOffer        `json:"fill,omitempty"`
 	Spaces     []store.Workspace `json:"spaces"`
 	Folders    []store.Folder    `json:"folders"`
 	Space      int               `json:"space"`
@@ -357,26 +358,6 @@ func (s *Shell) makeView(url string, chrome bool, ctx cef.ICefRequestContext, de
 				s.side.emit("findResult", []int32{ordinal, count})
 			}
 		})
-	})
-	c.SetOnGetAudioParameters(func(sender lcl.IObject, browser cef.ICefBrowser, params *cef.TCefAudioParameters, result *bool) {
-		*result = true
-	})
-	audible := func(browser cef.ICefBrowser, on bool) {
-		if !owns(c, browser) {
-			return
-		}
-		later(func() {
-			if t := s.tabOf(c); t != nil && t.Audible != on && !t.Chrome {
-				t.Audible = on
-				s.push()
-			}
-		})
-	}
-	c.SetOnAudioStreamStarted(func(sender lcl.IObject, browser cef.ICefBrowser, params cef.TCefAudioParameters, channels int32) {
-		audible(browser, true)
-	})
-	c.SetOnAudioStreamStopped(func(sender lcl.IObject, browser cef.ICefBrowser) {
-		audible(browser, false)
 	})
 	c.SetOnClose(func(sender lcl.IObject, browser cef.ICefBrowser, action *cefTypes.TCefCloseBrowserAction) {
 		if chrome || s.closing || !owns(c, browser) || detach == nil {
@@ -680,6 +661,7 @@ func (s *Shell) push() {
 		Peeking:   s.peeking,
 		Prompt:    s.currentPrompt(),
 		Save:      s.currentSave(),
+		Fill:      s.currentFill(),
 		Spaces:    s.spaces,
 		Folders:   s.folders,
 		Space:     s.space,

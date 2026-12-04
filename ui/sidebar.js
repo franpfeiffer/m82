@@ -215,6 +215,18 @@ function render() {
     $("#pwLater").onclick = () => send("savePassword", { id: sv.id, mode: "dismiss" });
     $("#pwNever").onclick = () => send("savePassword", { id: sv.id, mode: "never" });
   }
+  const fl = state.fill;
+  $("#fillpw").hidden = !fl;
+  if (fl) {
+    $("#fillTitle").textContent = `Sign in to ${fl.host}?`;
+    $("#fillUsers").replaceChildren(...fl.users.map((u, i) => {
+      const b = document.createElement("button");
+      b.textContent = `${u || "No username"} · ••••••••`;
+      b.onclick = () => send("fillPassword", { id: i });
+      return b;
+    }));
+    $("#fillLater").onclick = () => send("fillPassword", { id: -1 });
+  }
   $("#notices").replaceChildren(...(state.notices || []).map((n) => {
     const el = document.createElement("div");
     el.className = "notice";

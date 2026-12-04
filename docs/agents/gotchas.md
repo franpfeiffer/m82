@@ -12,7 +12,7 @@ Each of these cost a debugging round. Most crash the app with no log.
 - **Zoom.** `IncZoomStep` counts from 100% and ignores the saved per-host zoom. m82 steps through Chrome's presets from `host.GetZoomLevel()` (`nextZoom`, tested).
 - **Notifications** are denied in Alloy tabs before the permission handler runs.
 - **`window.ipc`** exists in every page, websites included. Validate each tab message against the sending frame's URL on the Go side.
-- **The audio handler** doesn't mute anything. Audible events fire at Chromium's "audible" threshold, so quiet test tones never trigger them.
+- **The audio handler** (`SetOnGetAudioParameters` returning true) captures the stream instead of playing it, so pages go silent. Don't install it. The tab speaker icon comes from media events in `ui/passwords.js`; muting uses `SetAudioMuted`.
 - **Unpacked extensions** need `DisableLoadExtensionCommandLineSwitch` disabled. `M82_LOAD_EXTENSION` handles that.
 - **Passkeys.**
   - WebAuthn uses Bluetooth. Without `NSBluetoothAlwaysUsageDescription`, macOS kills an app launched from Finder or `open`. From a terminal, the terminal gets blamed instead.

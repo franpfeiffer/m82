@@ -31,6 +31,14 @@
   document.addEventListener("keydown", (e) => {
     if (e.key === "Enter" && e.target.tagName === "INPUT") capture(e.target.form || document);
   }, true);
+  let audible = false;
+  const playing = () => [...document.querySelectorAll("video, audio")].some((m) => !m.paused && !m.ended && !m.muted && m.volume > 0);
+  const media = () => {
+    const on = playing();
+    if (on !== audible) send("audible", { allow: (audible = on) });
+  };
+  for (const ev of ["playing", "pause", "ended", "volumechange", "emptied"]) document.addEventListener(ev, media, true);
+  media();
   document.addEventListener("focusin", (e) => {
     const t = e.target;
     if (t.tagName === "INPUT" && (t.type === "password" || userish(t))) send("fill", {});

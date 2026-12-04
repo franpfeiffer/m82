@@ -239,5 +239,5 @@ func (s *Shell) prompting() bool {
 			return true
 		}
 	}
-	return s.currentSave() != nil
+	return s.currentSave() != nil || s.currentFill() != nil
 }

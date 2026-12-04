@@ -80,6 +80,7 @@ type Shell struct {
 	downloads    []*download
 	prompts      []*prompt
 	saves        []*savePrompt
+	offer        *fillOffer
 	notices      []*notice
 	exts         []extension
 	extsSent     bool

@@ -88,7 +88,7 @@ Right-click a tab for pin, mute, duplicate, split, folders, and move to another 
 - **Split view**: two tabs side by side. Clicking into a pane makes it the active tab.
 - **Downloads**: progress shows in the sidebar. Click a finished file to open it.
 - **Site permissions**: camera, microphone, location, clipboard, multiple downloads, and the rest are asked in the sidebar and remembered per site. Right-click a page to reset them.
-- **Passwords**: m82 offers to save logins and fills them when you focus a login field on the same site. They're stored AES-256-GCM encrypted in `passwords.bin`. The key is in the macOS Keychain ("m82 Passwords"), protected with DPAPI on Windows, or kept in a 0600 file on Linux. Right-click a page to forget its passwords.
+- **Passwords**: m82 offers to save logins on HTTPS sites (and localhost). When you focus a login field, the sidebar asks which account to use, and nothing is filled until you pick one, so page scripts can't read saved passwords on their own. They're stored AES-256-GCM encrypted in `passwords.bin`. The key is in the macOS Keychain ("m82 Passwords"), protected with DPAPI on Windows, or in the system keyring through `secret-tool` on Linux (install `libsecret-tools`; without it the key stays in a 0600 file). Right-click a page to forget its passwords.
 - **Picture in Picture**: right-click a video.
 - **Extensions**: installed extensions show at the bottom of the sidebar. Click one to open its popup.
 - **DevTools** dock under the page, one per tab.
