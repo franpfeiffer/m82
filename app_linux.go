@@ -11,7 +11,7 @@ var cellar = regexp.MustCompile(`^(.*)/Cellar/m82/[^/]+/libexec/m82$`)
 
 func prepareApplication() {
 	real, err := os.Executable()
-	if err != nil {
+	if err != nil || os.Getenv("M82_PROFILE") != "" {
 		return
 	}
 	exe := real

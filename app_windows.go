@@ -12,7 +12,7 @@ var scoopVersion = regexp.MustCompile(`(?i)(\\apps\\m82\\)[^\\]+(\\m82\.exe)$`)
 
 func prepareApplication() {
 	exe, err := os.Executable()
-	if err != nil {
+	if err != nil || os.Getenv("M82_PROFILE") != "" {
 		return
 	}
 	if current := scoopVersion.ReplaceAllString(exe, "${1}current${2}"); current != exe && exists(current) {

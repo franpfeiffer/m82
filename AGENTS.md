@@ -9,6 +9,7 @@ Read before working:
 - [docs/agents/gotchas.md](docs/agents/gotchas.md): energy/CEF traps that crash the app silently
 - [docs/agents/formats.md](docs/agents/formats.md): import formats (Zen, Firefox, Chromium, Arc, Safari) and the sync format
 - [docs/agents/release.md](docs/agents/release.md): tags, CI, signing, manifests
+- [docs/agents/linux.md](docs/agents/linux.md): working on the Linux build: threading rule, fixes so far, open problems, test-copy workflow on Linux
 
 ## Rules
 
@@ -16,7 +17,7 @@ Read before working:
 - The build tag `CEF150` is required. Use `make vet` and `make test`; plain `go vet ./...` fails with `undefined: cef.IChromium_150`.
 - After touching platform files, also run `GOOS=windows GOARCH=amd64 go vet -tags CEF150 ./internal/...` and the same with `GOOS=linux`.
 - Never use the user's real profile or real browser data (m82, Zen, Chrome, Safari, ...). Run m82 with `M82_PROFILE` pointing at a scratch directory, and test importers with synthetic fixtures.
-- The user runs `/Applications/m82.app` daily. Never rebuild over it or kill it while testing. See testing.md for the test-copy workflow.
+- The user runs `/Applications/m82.app` daily on macOS and the Homebrew `m82` on Linux. Never rebuild over it or kill it while testing. See testing.md (macOS) and linux.md (Linux) for the test-copy workflow.
 - Never read, print or commit signing material: `.p8`, `.p12`, keys, passwords, `~/.m82-signing/`.
 - Commit only when asked. Never add a `Co-Authored-By` line.
 - The user creates and pushes tags unless they ask you to. Ask before deleting or re-pushing a tag.

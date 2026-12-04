@@ -31,6 +31,7 @@ type Shell struct {
 	captureJS string
 	fillJS    string
 	glanceJS  string
+	popupJS   string
 	ui        fs.FS
 	quit      func()
 	version   string
@@ -105,6 +106,7 @@ func New(st *store.Store, ui fs.FS, quit func(), version string) *Shell {
 	s.captureJS, _ = readFile(ui, "ui/passwords.js")
 	s.fillJS, _ = readFile(ui, "ui/fill.js")
 	s.glanceJS, _ = readFile(ui, "ui/glance.js")
+	s.popupJS, _ = readFile(ui, "ui/popup.js")
 	return s
 }
 

@@ -33,17 +33,25 @@ type fillOffer struct {
 
 func (s *Shell) handlePasswords(c cef.IChromium_150) {
 	c.SetOnLoadEnd(func(sender lcl.IObject, browser cef.ICefBrowser, frame cef.ICefFrame, status int32) {
-		if !frame.IsMain() || !owns(c, browser) || s.captureJS == "" {
+		if !owns(c, browser) {
 			return
 		}
 		u := frame.GetUrl()
+		site := siteOf(u)
+		web := len(site) > 7 && (site[:7] == "http://" || site[:8] == "https://")
+		if web && s.popupJS != "" {
+			frame.ExecuteJavaScript(s.popupJS, u, 0)
+		}
+		if !frame.IsMain() || s.captureJS == "" {
+			return
+		}
 		later(func() {
 			if t := s.tabOf(c); t != nil && t.Audible {
 				t.Audible = false
 				s.push()
 			}
 		})
-		if site := siteOf(u); len(site) > 7 && (site[:7] == "http://" || site[:8] == "https://") {
+		if web {
 			frame.ExecuteJavaScript(s.captureJS, u, 0)
 			frame.ExecuteJavaScript(s.glanceJS, u, 0)
 		}

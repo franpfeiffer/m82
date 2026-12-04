@@ -58,7 +58,7 @@ func main() {
 	app.SetRootCache(st.Dir)
 	app.SetCache(st.CacheDir())
 	app.SetDisableBackgroundNetworking(true)
-	disabled := "Translate,MediaRouter,OptimizationHints,AutofillServerCommunication,InterestFeedContentSuggestions"
+	disabled := "Translate,MediaRouter,OptimizationHints,AutofillServerCommunication,InterestFeedContentSuggestions,FedCm"
 	if dir := os.Getenv("M82_LOAD_EXTENSION"); dir != "" {
 		disabled += ",DisableLoadExtensionCommandLineSwitch"
 		app.AddCustomCommandLine("load-extension", dir)
