@@ -74,6 +74,9 @@ func main() {
 	}
 	app.SetExternalMessagePump(false)
 	app.SetMultiThreadedMessageLoop(false)
+	if runtime.GOOS == "linux" {
+		app.SetDisableZygote(true)
+	}
 
 	switch {
 	case app.IsMainProcess():
