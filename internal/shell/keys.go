@@ -35,7 +35,10 @@ const (
 	vkBackslash = 0xDC
 )
 
-const mac = runtime.GOOS == "darwin"
+const (
+	mac     = runtime.GOOS == "darwin"
+	windows = runtime.GOOS == "windows"
+)
 
 type keyMods struct {
 	mod, shift, alt, ctrl bool

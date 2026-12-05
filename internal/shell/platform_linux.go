@@ -13,6 +13,12 @@ func cursor() (int32, int32, bool) {
 	return 0, 0, false
 }
 
+func dragWindow(hwnd uintptr) {}
+
+func foreground() bool {
+	return false
+}
+
 func systemDark() bool {
 	return true
 }

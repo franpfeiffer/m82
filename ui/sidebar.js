@@ -469,6 +469,15 @@ $("#back").onclick = () => send("back");
 $("#forward").onclick = () => send("forward");
 $("#reload").onclick = () => send("reload");
 $("#collapse").onclick = () => send("toggleSidebar");
+if (/Windows/.test(navigator.userAgent)) {
+  $("#winctl").hidden = false;
+  $("#winMin").onclick = () => send("window", { mode: "minimize" });
+  $("#winMax").onclick = () => send("window", { mode: "maximize" });
+  $("#winClose").onclick = () => send("window", { mode: "close" });
+  const header = $("header");
+  header.addEventListener("mousedown", (e) => { if (e.button === 0 && e.detail === 1 && !e.target.closest("button, #engines")) send("window", { mode: "drag" }); });
+  header.addEventListener("dblclick", (e) => { if (!e.target.closest("button, #engines")) send("window", { mode: "maximize" }); });
+}
 document.querySelectorAll("#engines button").forEach((b) => {
   b.onclick = () => send("engine", { engine: b.dataset.engine });
 });

@@ -319,6 +319,8 @@ func (s *Shell) onSidebar(m message) {
 		}
 	case "toggleSidebar":
 		s.toggleSidebar()
+	case "window":
+		s.windowOp(m.Mode)
 	case "sidebarWidth":
 		s.resizeSidebar(m.Width, m.Mode == "done")
 	case "page":

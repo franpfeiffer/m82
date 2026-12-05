@@ -387,6 +387,12 @@ func keyMain() {
 	C.m82_key_main()
 }
 
+func dragWindow(hwnd uintptr) {}
+
+func foreground() bool {
+	return true
+}
+
 func systemDark() bool {
 	return C.m82_dark() != 0
 }

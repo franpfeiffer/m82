@@ -117,8 +117,10 @@ func (s *Shell) Start() {
 	s.dark = systemDark()
 	s.win = cef.NewWindowComponent(s.owner)
 	s.win.SetOnWindowCreated(func(sender lcl.IObject, w cef.ICefWindow) { s.build() })
-	if mac {
+	if mac || windows {
 		s.win.SetOnIsFrameless(func(sender lcl.IObject, w cef.ICefWindow, r *bool) { *r = true })
+	}
+	if mac {
 		s.win.SetOnWithStandardWindowButtons(func(sender lcl.IObject, w cef.ICefWindow, r *bool) { *r = false })
 	}
 	s.win.SetOnGetWindowRuntimeStyle(func(sender lcl.IObject, r *cefTypes.TCefRuntimeStyle) {
@@ -298,6 +300,23 @@ func (s *Shell) settle() {
 	})
 }
 
+func (s *Shell) windowOp(op string) {
+	switch op {
+	case "minimize":
+		s.win.Minimize()
+	case "maximize":
+		if s.win.IsMaximized() {
+			s.win.Restore()
+		} else {
+			s.win.Maximize()
+		}
+	case "close":
+		s.win.Close()
+	case "drag":
+		dragWindow(uintptr(s.win.WindowHandle()))
+	}
+}
+
 func (s *Shell) peek(on bool) {
 	if !s.settings.SidebarCollapsed || s.peeking == on {
 		return
@@ -316,8 +335,12 @@ func (s *Shell) hover() {
 	if !ok {
 		return
 	}
-	inY := y >= s.screenY && y <= s.screenY+s.height
-	right := s.screenX + s.width
+	b := cef.TCefRect{X: s.screenX, Y: s.screenY, Width: s.width, Height: s.height}
+	if !mac {
+		b = s.win.ClientAreaBoundsInScreen()
+	}
+	inY := y >= b.Y && y <= b.Y+b.Height
+	right := b.X + b.Width
 	switch {
 	case !s.peeking && inY && x >= right-edge && x <= right+1:
 		s.peek(true)

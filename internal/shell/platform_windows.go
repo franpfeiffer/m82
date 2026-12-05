@@ -6,6 +6,8 @@ import (
 	"syscall"
 	"unsafe"
 
+	"github.com/energye/cef/cef"
+	"github.com/energye/lcl/types"
 	"golang.org/x/sys/windows/registry"
 )
 
@@ -16,6 +18,11 @@ var (
 	closeClipboard   = user32.NewProc("CloseClipboard")
 	emptyClipboard   = user32.NewProc("EmptyClipboard")
 	setClipboardData = user32.NewProc("SetClipboardData")
+	getCursorPos     = user32.NewProc("GetCursorPos")
+	releaseCapture   = user32.NewProc("ReleaseCapture")
+	sendMessage      = user32.NewProc("SendMessageW")
+	foregroundWindow = user32.NewProc("GetForegroundWindow")
+	windowProcess    = user32.NewProc("GetWindowThreadProcessId")
 	globalAlloc      = kernel32.NewProc("GlobalAlloc")
 	globalFree       = kernel32.NewProc("GlobalFree")
 	globalLock       = kernel32.NewProc("GlobalLock")
@@ -29,7 +36,30 @@ const (
 )
 
 func cursor() (int32, int32, bool) {
-	return 0, 0, false
+	var p types.TPoint
+	if r, _, _ := getCursorPos.Call(uintptr(unsafe.Pointer(&p))); r == 0 {
+		return 0, 0, false
+	}
+	p = cef.DisplayRef.ScreenPointFromPixels(p)
+	return p.X, p.Y, true
+}
+
+func dragWindow(hwnd uintptr) {
+	if hwnd == 0 {
+		return
+	}
+	releaseCapture.Call()
+	sendMessage.Call(hwnd, 0xA1, 2, 0)
+}
+
+func foreground() bool {
+	w, _, _ := foregroundWindow.Call()
+	if w == 0 {
+		return false
+	}
+	var pid uint32
+	windowProcess.Call(w, uintptr(unsafe.Pointer(&pid)))
+	return pid == uint32(syscall.Getpid())
 }
 
 func systemDark() bool {

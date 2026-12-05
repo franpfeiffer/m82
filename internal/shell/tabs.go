@@ -625,7 +625,7 @@ func (s *Shell) popup(browser cef.ICefBrowser) bool {
 }
 
 func (s *Shell) mayFocus() bool {
-	return mac || s.win.IsActive()
+	return mac || s.win.IsActive() || foreground()
 }
 
 func (s *Shell) focusContent() {

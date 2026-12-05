@@ -29,6 +29,9 @@ header button, footer button {
 header button:hover:not(:disabled), footer button:hover { background: var(--hover); color: var(--fg); }
 header button:disabled { opacity: .35; }
 #collapse[aria-pressed="true"] { color: var(--accent); }
+#winctl { display: flex; margin-left: 4px; }
+#winctl[hidden] { display: none; }
+#winClose:hover { background: var(--red); color: #fff; }
 .grow { flex: 1; }
 
 #address {
@@ -288,6 +291,11 @@ header button, footer button, #exts button { border-radius: var(--radius); }
     <button data-engine="duckduckgo" title="DuckDuckGo">D</button>
   </div>
   <button id="collapse" title="Toggle sidebar (⌘S)"><svg viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="10"/><path d="M10 3v10"/></svg></button>
+  <span id="winctl" hidden>
+    <button id="winMin" title="Minimize"><svg viewBox="0 0 16 16"><path d="M3 8h10"/></svg></button>
+    <button id="winMax" title="Maximize"><svg viewBox="0 0 16 16"><rect x="3.5" y="3.5" width="9" height="9"/></svg></button>
+    <button id="winClose" title="Close window"><svg viewBox="0 0 16 16"><path d="m4 4 8 8M12 4l-8 8"/></svg></button>
+  </span>
 </header>
 <button id="address" title="Search or enter address (⌘L)"><svg viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3"/></svg><span id="host">Search or enter address</span><span id="zoom" title="Reset zoom (⌘0)" hidden></span><span id="star" role="button" title="Bookmark (⌘D)" hidden><svg viewBox="0 0 16 16"><path d="m8 2 1.8 3.8 4.2.5-3.1 2.9.8 4.1L8 11.3l-3.7 2 .8-4.1L2 6.3l4.2-.5z"/></svg></span></button>
 <form id="findbar" autocomplete="off" hidden>
