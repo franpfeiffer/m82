@@ -164,7 +164,39 @@ function folderMenu(f, e) {
   ], e);
 }
 
+const accents = ["#ff4433", "#ff8a00", "#ffd000", "#3ddc84", "#00c2d1", "#3d8bff", "#7c5cff", "#c86bff", "#ff4fa3", "#ffffff", "#a0a0a0", "#ff6b6b"];
+
+function hsl(h) {
+  const f = (n) => { const k = (n + h / 30) % 12; const v = .5 - .5 * Math.max(-1, Math.min(k - 3, 9 - k, 1)); return Math.round(v * 255).toString(16).padStart(2, "0"); };
+  return `#${f(0)}${f(8)}${f(4)}`;
+}
+
+function applyAccent() {
+  const c = state.accent || "";
+  for (const k of ["--red", "--accent"]) {
+    if (c) document.documentElement.style.setProperty(k, c);
+    else document.documentElement.style.removeProperty(k);
+  }
+  const hex = $("#hex");
+  if (document.activeElement !== hex) hex.value = c;
+  document.querySelectorAll("#swatches button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.c === c)));
+}
+
+$("#swatches").replaceChildren(...accents.map((c) => {
+  const b = document.createElement("button");
+  b.style.background = c;
+  b.dataset.c = c;
+  b.title = c;
+  b.onclick = () => send("accent", { text: c });
+  return b;
+}));
+$("#hue").oninput = (e) => send("accent", { text: hsl(+e.target.value) });
+$("#hex").oninput = (e) => { if (/^#[0-9a-fA-F]{6}$/.test(e.target.value)) send("accent", { text: e.target.value }); };
+$("#accentReset").onclick = () => send("accent", { text: "" });
+$("#accentClose").onclick = () => { $("#accentPicker").hidden = true; };
+
 function render() {
+  applyAccent();
   const pinned = document.createDocumentFragment();
   const normal = document.createDocumentFragment();
   const folders = new Map((state.folders || []).map((f) => [f.id, f]));
@@ -500,6 +532,7 @@ document.querySelectorAll("footer [data-page]").forEach((b) => {
   });
   window.ipc.on("renameFolder", (id) => { renamingFolder = id; render(); });
   window.ipc.on("find", () => openFind());
+  window.ipc.on("accentPicker", () => { $("#accentPicker").hidden = false; });
   window.ipc.on("findStep", (forward) => { if (findbar.hidden) openFind(); else findStep(forward); });
   window.ipc.on("findResult", (r) => {
     const [ordinal, total] = r || [0, 0];

@@ -71,6 +71,7 @@ type state struct {
 	Notices    []*notice         `json:"notices"`
 	Collapsed  bool              `json:"collapsed"`
 	Peeking    bool              `json:"peeking"`
+	Accent     string            `json:"accent,omitempty"`
 }
 
 func (s *Shell) restore() {
@@ -694,6 +695,7 @@ func (s *Shell) push() {
 		Folders:   s.folders,
 		Space:     s.space,
 		Notices:   s.notices,
+		Accent:    s.settings.Accent,
 	}
 	for i, t := range s.tabs {
 		st.Tabs[i] = tabState{ID: t.ID, URL: t.URL, Title: t.Title, Icon: t.Icon, Pinned: t.Pinned, Loading: t.Loading, Asleep: t.chromium == nil, Chrome: t.Chrome, Audible: t.Audible, Muted: t.Muted, Space: t.Space, Folder: t.Folder, Private: t.Private, Split: s.inPair(t)}

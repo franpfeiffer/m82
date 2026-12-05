@@ -18,6 +18,7 @@ type Settings struct {
 	AdAllow          []string      `json:"adAllow,omitempty"`
 	SyncDir          string        `json:"syncDir,omitempty"`
 	SyncDevice       string        `json:"syncDevice,omitempty"`
+	Accent           string        `json:"accent,omitempty"`
 }
 
 type SavedTab struct {

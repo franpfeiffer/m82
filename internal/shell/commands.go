@@ -1,6 +1,7 @@
 package shell
 
 import (
+	"regexp"
 	"strings"
 	"time"
 
@@ -36,6 +37,7 @@ func (s *Shell) commands() []command {
 		command{"Clear Browsing Data from the Last Day", "clear:day"},
 		command{"Clear All Browsing Data", "clear:all"},
 	)
+	out = append(out, command{"Change Accent Color", "accent"})
 	out = append(out, s.adCommands()...)
 	out = append(out, s.syncCommands()...)
 	return append(out, s.importCommands()...)
@@ -72,6 +74,11 @@ func (s *Shell) command(action string) {
 		}
 	case "default":
 		makeDefaultBrowser()
+	case "accent":
+		s.side.emit("accentPicker", nil)
+		if s.settings.SidebarCollapsed {
+			s.peek(true)
+		}
 	case "clear":
 		s.clearData(arg)
 	case "ads":
@@ -83,6 +90,17 @@ func (s *Shell) command(action string) {
 	case "sync":
 		s.syncCommand(arg)
 	}
+}
+
+var hexColor = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
+
+func (s *Shell) setAccent(c string) {
+	if c != "" && !hexColor.MatchString(c) {
+		return
+	}
+	s.settings.Accent = strings.ToLower(c)
+	_ = s.store.SaveSettings(s.settings)
+	s.push()
 }
 
 func (s *Shell) notify(text, action string, run func(), ttl time.Duration) int {

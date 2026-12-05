@@ -14,13 +14,13 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #17171b;
-    --surface: #222228;
+    --bg: #000000;
+    --surface: #111111;
     --fg: #e8e8ec;
     --muted: #8b8b96;
-    --hover: rgba(255, 255, 255, .06);
-    --active: rgba(255, 255, 255, .11);
-    --line: rgba(255, 255, 255, .08);
+    --hover: rgba(255, 255, 255, .07);
+    --active: rgba(255, 255, 255, .12);
+    --line: rgba(255, 255, 255, .1);
     --accent: #8aa4ff;
     --shadow: 0 1px 2px rgba(0, 0, 0, .4);
     color-scheme: dark;

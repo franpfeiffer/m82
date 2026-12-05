@@ -104,6 +104,17 @@ header button:disabled { opacity: .35; }
 .notice .x svg { width: 12px; height: 12px; }
 #notices { display: flex; flex-direction: column; gap: 6px; }
 #notices:empty { display: none; }
+#accentPicker { display: flex; flex-direction: column; gap: 10px; padding: 12px; background: var(--surface); border: 1px solid var(--red); }
+#accentPicker[hidden] { display: none; }
+#accentPicker .row { display: flex; align-items: center; gap: 8px; }
+#accentPicker .row button { display: grid; place-items: center; height: 24px; min-width: 24px; padding: 0 8px; color: var(--muted); -webkit-app-region: no-drag; }
+#accentPicker .row button:hover { background: var(--hover); color: var(--fg); }
+#swatches { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+#swatches button { height: 22px; border: 1px solid var(--line); }
+#swatches button[aria-pressed="true"] { outline: 2px solid var(--fg); outline-offset: 1px; }
+#hue { -webkit-appearance: none; appearance: none; width: 100%; height: 12px; background: linear-gradient(90deg, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00); outline: none; }
+#hue::-webkit-slider-thumb { -webkit-appearance: none; width: 8px; height: 16px; background: var(--fg); border: 1px solid var(--bg); }
+#hex { width: 90px; height: 24px; padding: 0 6px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); font: 12px var(--mono); outline: none; user-select: text; }
 #prompt, #savepw { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow); border: 1px solid var(--accent); }
 #prompt[hidden], #savepw[hidden], #fillpw[hidden] { display: none; }
 #fillpw { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow); border: 1px solid var(--accent); }
@@ -306,6 +317,12 @@ header button, footer button, #exts button { border-radius: var(--radius); }
   <button type="button" id="findClose" title="Close"><svg viewBox="0 0 16 16"><path d="m4 4 8 8M12 4l-8 8"/></svg></button>
 </form>
 <section id="notices"></section>
+<section id="accentPicker" hidden>
+  <div class="row"><b>Accent color</b><span class="grow"></span><button id="accentClose" title="Close"><svg viewBox="0 0 16 16"><path d="m4 4 8 8M12 4l-8 8"/></svg></button></div>
+  <div id="swatches"></div>
+  <input id="hue" type="range" min="0" max="359" title="Hue">
+  <div class="row"><input id="hex" spellcheck="false" maxlength="7" placeholder="#ff4433"><span class="grow"></span><button id="accentReset">Reset</button></div>
+</section>
 <section id="prompt" hidden>
   <div><strong id="promptHost"></strong> wants to</div>
   <ul id="promptList"></ul>

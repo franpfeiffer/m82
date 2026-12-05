@@ -251,7 +251,7 @@ func (s *Shell) place() {
 
 func (s *Shell) background() cefTypes.TCefColor {
 	if s.dark {
-		return cefTypes.TCefColor(0xff17171b)
+		return cefTypes.TCefColor(0xff000000)
 	}
 	return cefTypes.TCefColor(0xffe9e9ee)
 }

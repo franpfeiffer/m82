@@ -267,6 +267,8 @@ func (s *Shell) onSidebar(m message) {
 		s.reload()
 	case "zoomReset":
 		s.zoom(0)
+	case "accent":
+		s.setAccent(m.Text)
 	case "engine":
 		if e := search.Engine(m.Engine); e.Valid() {
 			s.settings.Engine = e
@@ -333,7 +335,7 @@ func (s *Shell) onSidebar(m message) {
 		s.focusContent()
 	}
 	switch m.Op {
-	case "ready", "palette", "find", "findStop", "content", "download", "extension":
+	case "ready", "palette", "find", "findStop", "content", "download", "extension", "accent":
 	default:
 		s.settle()
 	}
