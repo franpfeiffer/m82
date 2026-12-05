@@ -77,6 +77,9 @@ func main() {
 	if runtime.GOOS == "linux" {
 		app.SetDisableZygote(true)
 	}
+	if runtime.GOOS == "windows" {
+		app.SetCheckCEFFiles(false)
+	}
 
 	switch {
 	case app.IsMainProcess():
