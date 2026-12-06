@@ -92,12 +92,13 @@ func (s *Shell) captured(c cef.IChromium_150, origin, user, pass string) {
 		return
 	}
 	if pass == "" {
-		t.loginUser = user
+		t.loginUser, t.loginOrigin = user, origin
 		return
 	}
-	if user == "" {
+	if user == "" && t.loginOrigin == origin {
 		user = t.loginUser
 	}
+	t.loginUser, t.loginOrigin = "", ""
 	same, never, err := s.vault.Known(origin, user, pass)
 	if err != nil || same || never {
 		return

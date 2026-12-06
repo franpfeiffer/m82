@@ -27,8 +27,11 @@ type Tab struct {
 	Space   int
 	Folder  int
 	Private bool
+	Key     string
+	syncURL string
 
-	loginUser string
+	loginUser   string
+	loginOrigin string
 
 	chromium cef.IChromium_150
 	view     cef.ICEFBrowserViewComponent_150
@@ -93,6 +96,7 @@ func (s *Shell) restore() {
 		if st.Pinned && st.Home != "" {
 			t.Home = st.Home
 		}
+		t.Key, t.syncURL = st.Key, st.URL
 		if s.spaceIndex(st.Workspace) >= 0 {
 			t.Space = st.Workspace
 		} else {
@@ -313,6 +317,9 @@ func (s *Shell) makeView(url string, chrome bool, ctx cef.ICefRequestContext, de
 		later(func() {
 			if t := s.tabOf(c); t != nil && url != "about:blank" {
 				s.dropTabPrompts(t, siteOf(url))
+				if o := s.offer; o != nil && o.tab == t && o.dismissed {
+					s.offer = nil
+				}
 				t.URL = url
 				s.changed()
 			} else if g := s.glanceOf(c); g != nil {
@@ -452,7 +459,7 @@ func (s *Shell) drop(t *Tab) {
 	if v != nil {
 		s.content.RemoveChildView(v.BrowserView())
 		ov := s.win.AddOverlayView(v.BrowserView(), cefTypes.CEF_DOCKING_MODE_CUSTOM, false)
-		ov.SetVisible(false)
+		show(ov, false)
 		c.SetOnClose(func(sender lcl.IObject, browser cef.ICefBrowser, action *cefTypes.TCefCloseBrowserAction) {
 			*action = cefTypes.CbaClose
 		})
@@ -559,6 +566,7 @@ func (s *Shell) neighbor(i int) *Tab {
 
 func (s *Shell) blank() {
 	s.closePalette(false)
+	s.closeGlance()
 	s.hide(nil)
 	s.shown = nil
 	s.active = nil
@@ -573,7 +581,7 @@ func (s *Shell) blank() {
 }
 
 func (s *Shell) navigate(url string) {
-	if s.active == nil || chromePage(url) && !s.active.Chrome {
+	if s.active == nil || chromePage(url) != s.active.Chrome {
 		s.open(url, true)
 		return
 	}
@@ -749,7 +757,7 @@ func (s *Shell) save() {
 		if t == s.active {
 			sess.Active = len(sess.Tabs)
 		}
-		sess.Tabs = append(sess.Tabs, store.SavedTab{URL: t.URL, Title: t.Title, Pinned: t.Pinned, Home: t.Home, Workspace: t.Space, Folder: t.Folder})
+		sess.Tabs = append(sess.Tabs, store.SavedTab{URL: t.URL, Title: t.Title, Pinned: t.Pinned, Home: t.Home, Workspace: t.Space, Folder: t.Folder, Key: t.Key})
 	}
 	_ = s.store.SaveSession(sess)
 }

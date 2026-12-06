@@ -54,7 +54,7 @@ func TestServerAddress(t *testing.T) {
 	for in, want := range map[string]string{
 		"sync.example.com":           "https://sync.example.com",
 		" https://sync.example.com/": "https://sync.example.com",
-		"http://127.0.0.1:8787":             "http://127.0.0.1:8787",
+		"http://127.0.0.1:8787":      "http://127.0.0.1:8787",
 	} {
 		if got, err := Server(in); err != nil || got != want {
 			t.Fatalf("%q: got %q %v", in, got, err)

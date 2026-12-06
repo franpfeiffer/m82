@@ -390,7 +390,7 @@ func (s *Shell) reopen() {
 	saved := s.closed[n-1]
 	s.closed = s.closed[:n-1]
 	t := s.open(saved.URL, true)
-	t.Title, t.Pinned = saved.Title, saved.Pinned
+	t.Title, t.Pinned = saved.Title, saved.Pinned && !t.Private
 	if t.Pinned {
 		t.Home = t.URL
 	}

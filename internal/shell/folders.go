@@ -23,9 +23,13 @@ func (s *Shell) newFolder(t *Tab) {
 	id++
 	if t.Pinned {
 		t.Pinned, t.Home = false, ""
-		t.Space = s.space
+		t.Space = s.normalSpace()
 	}
-	s.folders = append(s.folders, store.Folder{ID: id, Name: "New Folder", Space: t.Space})
+	f := store.Folder{ID: id, Name: "New Folder", Space: t.Space}
+	if s.sync != nil && t.Space != privateSpace {
+		f.SyncID = randomID()
+	}
+	s.folders = append(s.folders, f)
 	t.Folder = id
 	s.changed()
 	s.side.emit("renameFolder", id)
@@ -33,7 +37,7 @@ func (s *Shell) newFolder(t *Tab) {
 
 func (s *Shell) addToFolder(t *Tab, id int) {
 	i := s.folderIndex(id)
-	if i < 0 || t.Folder == id {
+	if i < 0 || t.Folder == id || t.Private != (s.folders[i].Space == privateSpace) {
 		return
 	}
 	if s.inPair(t) && s.folders[i].Space != t.Space {

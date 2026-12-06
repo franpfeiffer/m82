@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/energye/cef/cef"
@@ -120,6 +121,8 @@ var riskyExt = map[string]bool{
 	".exe": true, ".hta": true, ".jar": true, ".js": true, ".jse": true, ".lnk": true, ".msi": true,
 	".pkg": true, ".ps1": true, ".scr": true, ".sh": true, ".terminal": true, ".url": true, ".vbe": true,
 	".vbs": true, ".workflow": true, ".wsf": true, ".appimage": true, ".deb": true, ".rpm": true, ".run": true,
+	".pif": true, ".reg": true, ".msc": true, ".application": true, ".appx": true, ".msix": true, ".appinstaller": true,
+	".chm": true, ".iso": true, ".vhd": true, ".vhdx": true, ".scf": true, ".msixbundle": true, ".appxbundle": true,
 }
 
 func risky(path string) bool {
@@ -172,10 +175,28 @@ func downloadDir() string {
 	return dir
 }
 
+var reserved = struct {
+	sync.Mutex
+	paths map[string]bool
+}{paths: map[string]bool{}}
+
+func taken(p string) bool {
+	_, err := os.Stat(p)
+	return err == nil || reserved.paths[p]
+}
+
 func unique(path string) string {
-	if _, err := os.Stat(path); err != nil {
-		return path
+	reserved.Lock()
+	defer reserved.Unlock()
+	p := path
+	for i := 1; taken(p); i++ {
+		p = numbered(path, i)
 	}
+	reserved.paths[p] = true
+	return p
+}
+
+func numbered(path string, i int) string {
 	dir, file := filepath.Split(path)
 	ext := filepath.Ext(file)
 	stem := strings.TrimSuffix(file, ext)
@@ -183,10 +204,5 @@ func unique(path string) string {
 		ext = stem[len(stem)-4:] + ext
 		stem = stem[:len(stem)-4]
 	}
-	for i := 1; ; i++ {
-		p := filepath.Join(dir, stem+" ("+strconv.Itoa(i)+")"+ext)
-		if _, err := os.Stat(p); err != nil {
-			return p
-		}
-	}
+	return filepath.Join(dir, stem+" ("+strconv.Itoa(i)+")"+ext)
 }

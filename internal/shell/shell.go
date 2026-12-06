@@ -154,11 +154,11 @@ func (s *Shell) build() {
 
 	s.palette = s.newUIView(s.page("palette"), s.onPalette)
 	s.paletteOV = s.win.AddOverlayView(s.palette.view.BrowserView(), cefTypes.CEF_DOCKING_MODE_CUSTOM, true)
-	s.paletteOV.SetVisible(false)
+	show(s.paletteOV, false)
 
 	s.glanceUI = s.newUIView(s.page("glancebar"), s.onGlance)
 	s.glanceBarOV = s.win.AddOverlayView(s.glanceUI.view.BrowserView(), cefTypes.CEF_DOCKING_MODE_CUSTOM, true)
-	s.glanceBarOV.SetVisible(false)
+	show(s.glanceBarOV, false)
 
 	b := s.win.BoundsInScreen()
 	s.screenX, s.screenY, s.width, s.height = b.X, b.Y, b.Width, b.Height
@@ -409,6 +409,9 @@ func (s *Shell) canClose(sender lcl.IObject, w cef.ICefWindow, result *bool) {
 }
 
 func show(ov cef.ICefOverlayController, on bool) {
+	if !on {
+		ov.SetBounds(cef.TCefRect{})
+	}
 	if ov.IsVisible() != on {
 		ov.SetVisible(on)
 	}

@@ -155,6 +155,9 @@ func (s *Shell) query(to *uiView, seq int, text string) {
 			if len(items) >= 4 {
 				break
 			}
+			if t.Private != (s.space == privateSpace) && !t.Pinned {
+				continue
+			}
 			if strings.Contains(strings.ToLower(t.Title), q) || strings.Contains(strings.ToLower(t.URL), q) {
 				items = append(items, item{Kind: "tab", Title: t.Title, URL: t.URL, ID: t.ID})
 			}

@@ -71,8 +71,8 @@ func (s *Shell) closeGlance() {
 		return
 	}
 	s.glance = nil
-	g.ov.SetVisible(false)
-	s.glanceBarOV.SetVisible(false)
+	show(g.ov, false)
+	show(s.glanceBarOV, false)
 	s.dim(false)
 	g.c.CloseBrowser(true)
 	keyMain()

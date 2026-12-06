@@ -69,7 +69,7 @@ func (s *Shell) endPrivate() bool {
 		return true
 	}
 	next := s.lastNormal
-	if s.spaceIndex(next) < 0 {
+	if s.spaceIndex(next) < 0 && len(s.spaces) > 0 {
 		next = s.spaces[0].ID
 	}
 	s.space = 0

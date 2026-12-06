@@ -28,6 +28,7 @@ type SavedTab struct {
 	Home      string `json:"home,omitempty"`
 	Workspace int    `json:"workspace,omitempty"`
 	Folder    int    `json:"folder,omitempty"`
+	Key       string `json:"key,omitempty"`
 }
 
 type Folder struct {

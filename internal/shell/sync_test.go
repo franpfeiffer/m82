@@ -79,6 +79,22 @@ func TestSyncFoldersAndPermissions(t *testing.T) {
 		t.Fatalf("accent: %q", b.settings.Accent)
 	}
 
+	for _, tab := range a.tabs {
+		if tab.URL == "https://a.example/" {
+			tab.URL = "https://a.example/next"
+		}
+	}
+	round(15, a, b)
+	round(16, b, a)
+	round(17, a, b)
+	want = []string{"https://a.example/next", "https://b.example/", "https://c.example/"}
+	if got := folderURLs(b, "Work"); !slices.Equal(got, want) {
+		t.Fatalf("navigation didn't follow: %v", got)
+	}
+	if got := folderURLs(a, "Work"); !slices.Equal(got, want) {
+		t.Fatalf("navigation bounced back: %v", got)
+	}
+
 	for _, tab := range slices.Clone(a.tabs) {
 		if tab.URL == "https://b.example/" {
 			a.close(tab)
@@ -86,7 +102,7 @@ func TestSyncFoldersAndPermissions(t *testing.T) {
 	}
 	round(20, a, b)
 	round(21, b, a)
-	if got := folderURLs(b, "Work"); !slices.Equal(got, []string{"https://a.example/", "https://c.example/"}) {
+	if got := folderURLs(b, "Work"); !slices.Equal(got, []string{"https://a.example/next", "https://c.example/"}) {
 		t.Fatalf("closed tab stayed: %v", got)
 	}
 

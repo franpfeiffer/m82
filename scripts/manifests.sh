@@ -7,9 +7,9 @@ dist="${3:?usage: manifests.sh <version> <owner/repo> <dist>}"
 root="$(cd "$(dirname "$0")/.." && pwd)"
 
 render() {
-  local template="$1" out="$2" sha="$3" quarantine="${4:-}"
-  mkdir -p "$(dirname "$out")"
-  python3 - "$template" "$out" "$version" "$repo" "$sha" "$quarantine" <<'EOF'
+    local template="$1" out="$2" sha="$3" quarantine="${4:-}"
+    mkdir -p "$(dirname "$out")"
+    python3 - "$template" "$out" "$version" "$repo" "$sha" "$quarantine" <<'EOF'
 import sys
 template, out, version, repo, sha, quarantine = sys.argv[1:]
 text = open(template).read()
@@ -17,25 +17,25 @@ for key, value in (("{{VERSION}}", version), ("{{REPO}}", repo), ("{{SHA256}}", 
     text = text.replace(key, value)
 open(out, "w").write(text)
 EOF
-  echo "$out"
+    echo "$out"
 }
 
 sha() {
-  cut -d' ' -f1 "$1"
+    cut -d' ' -f1 "$1"
 }
 
 mac="$dist/m82-$version-darwin-arm64.zip.sha256"
 if [[ -f "$mac" ]]; then
-  quarantine=""
-  if [[ ! -f "$dist/.notarized" ]]; then
-    quarantine='
+    quarantine=""
+    if [[ ! -f "$dist/.notarized" ]]; then
+        quarantine='
 
   caveats <<~EOS
     This build is not notarized. If macOS blocks it, run:
       xattr -dr com.apple.quarantine "#{appdir}/m82.app"
   EOS'
-  fi
-  render "$root/packaging/homebrew/m82.rb" "$root/Casks/m82.rb" "$(sha "$mac")" "$quarantine"
+    fi
+    render "$root/packaging/homebrew/m82.rb" "$root/Casks/m82.rb" "$(sha "$mac")" "$quarantine"
 fi
 
 linux="$dist/m82-$version-linux-amd64.tar.gz.sha256"

@@ -102,11 +102,19 @@ func (s *Shell) deleteSpace(id int) {
 		return
 	}
 	i := s.spaceIndex(id)
-	if i < 0 || len(s.spaces) < 2 {
+	if i < 0 {
+		return
+	}
+	heir := 0
+	for j, w := range s.spaces {
+		if j != i && !w.Private && (heir == 0 || j < i) {
+			heir = w.ID
+		}
+	}
+	if heir == 0 {
 		return
 	}
 	s.spaces = append(s.spaces[:i], s.spaces[i+1:]...)
-	heir := s.spaces[max(i-1, 0)].ID
 	for _, t := range s.tabs {
 		if t.Space == id {
 			t.Space = heir
@@ -130,9 +138,16 @@ func (s *Shell) togglePin(t *Tab) {
 	if t.Pinned {
 		t.Home = t.URL
 	} else {
-		t.Space = s.space
+		t.Space = s.normalSpace()
 	}
 	s.changed()
+}
+
+func (s *Shell) normalSpace() int {
+	if s.space == privateSpace {
+		return s.lastNormal
+	}
+	return s.space
 }
 
 func (s *Shell) moveToSpace(t *Tab, id int) {

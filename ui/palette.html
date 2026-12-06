@@ -12,14 +12,14 @@ form { display: flex; align-items: center; gap: 10px; height: 48px; padding: 0 1
 form svg { flex: none; color: var(--muted); }
 
 #q {
-  flex: 1;
-  min-width: 0;
-  border: 0;
-  outline: none;
-  background: none;
-  color: var(--fg);
-  font: 17px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
-  user-select: text;
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    outline: none;
+    background: none;
+    color: var(--fg);
+    font: 17px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+    user-select: text;
 }
 
 #q::placeholder { color: var(--muted); }
@@ -28,12 +28,12 @@ ul { list-style: none; display: flex; flex-direction: column; gap: 2px; }
 ul:not(:empty) { border-top: 1px solid var(--line); padding-top: 6px; margin-top: 2px; }
 
 li {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  height: 38px;
-  padding: 0 12px;
-  border-radius: 0;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    height: 38px;
+    padding: 0 12px;
+    border-radius: 0;
 }
 
 li[aria-selected="true"] { background: var(--active); }
@@ -46,8 +46,8 @@ li svg { flex: none; color: var(--muted); }
 </head>
 <body>
 <form id="f" autocomplete="off">
-  <svg viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3"/></svg>
-  <input id="q" spellcheck="false" placeholder="Search or enter address">
+    <svg viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3"/></svg>
+    <input id="q" spellcheck="false" placeholder="Search or enter address">
 </form>
 <ul id="list"></ul>
 <!--script-->

@@ -278,14 +278,14 @@ func (s *Shell) extPopup() *extPopup {
 	onBeforePopup(p.chromium, route)
 	p.chromium.CreateBrowserWithStrBVComponentRContextDValue("about:blank", p.view, nil, nil)
 	p.overlay = s.win.AddOverlayView(p.view.BrowserView(), cefTypes.CEF_DOCKING_MODE_CUSTOM, true)
-	p.overlay.SetVisible(false)
+	show(p.overlay, false)
 	s.ext = p
 	return p
 }
 
 func (s *Shell) placeExtension() {
 	p := s.ext
-	if p == nil {
+	if p == nil || p.open == "" {
 		return
 	}
 	w := max(p.size.Width, 40)
@@ -302,7 +302,7 @@ func (s *Shell) closeExtension() {
 	if s.ext == nil || !s.ext.overlay.IsVisible() {
 		return
 	}
-	s.ext.overlay.SetVisible(false)
+	show(s.ext.overlay, false)
 	s.ext.open = ""
 	s.ext.chromium.LoadURLWithStrFrame("about:blank", s.ext.chromium.Browser().GetMainFrame())
 	keyMain()
