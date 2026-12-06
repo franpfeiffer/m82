@@ -16,12 +16,11 @@
 
 | Package | Role |
 |---|---|
-| `internal/shell` | The whole browser UI: window, tabs, sidebar, palette, menus, keys, spaces, folders, split view, glance, private tabs, permissions, passwords, downloads, extensions, ad blocking, import, sync, updates |
+| `internal/shell` | The whole browser UI: window, tabs, sidebar, palette, menus, keys, spaces, folders, split view, glance, private tabs, permissions, passwords, downloads, extensions, settings, print, import, sync, updates |
 | `internal/store` | JSON/flat-file persistence in the profile dir: settings, session (tabs, spaces, folders), bookmarks, history, permissions |
 | `internal/vault` | Encrypted password store plus `Secrets` (the sync key lives here). The key comes from Keychain, DPAPI or the Secret Service (`key_*.go`) |
 | `internal/importer` | Reads other browsers: bookmarks, history, cookies, passwords, sessions, extensions. Pure parsers are exported (`Parse*`) and covered by tests with synthetic fixtures |
 | `internal/syncer` | Encrypted per-device sync files in a shared folder, plus last-writer-wins record merging |
-| `internal/adblock` | Filter list download and parsing, and request matching |
 | `internal/search` | Search engines and suggestions |
 | `ui/` | Embedded HTML/JS/CSS for the sidebar, palette, glance bar, password capture and fill |
 
@@ -36,7 +35,7 @@
 - The ticker in `shell.go`:
   - every 60ms: sidebar hover/peek, incoming URLs from other instances, native menu actions
   - every 1s: theme
-  - every 30s: update check, sync round, ad-block refresh, sleeping tabs, extensions, history flush
+  - every 30s: update check, sync round, sleeping tabs, extensions, history flush
 - `commands.go` holds the palette command registry. Most menu items, keys and palette entries end in `s.command(name, arg)`.
 - `keys.go` `onPreKey` consumes shortcuts before the page sees them, so the native menu and the key handler never both fire.
 - macOS native code is cgo Objective-C in `platform_darwin.go`:

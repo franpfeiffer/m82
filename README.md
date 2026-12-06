@@ -56,13 +56,13 @@ On Linux, the first launch adds m82 to your app launcher (a `.desktop` entry in 
 | ⌘⇧\ | split view with the previous tab / leave split view |
 | ⌘⌥↑ ⌘⌥↓ | previous / next workspace |
 | ⌃1–9 (Alt+1–9 on Windows/Linux) | go to workspace N |
-| ⌘, ⌘Y ⌘⇧J | Chromium settings, history, downloads |
+| ⌘, ⌘Y ⌘⇧J | m82 settings, history, downloads |
 | ⌘⌥I, F12 | devtools |
 | ⌃⌘F | full screen |
 | ⌘M, ⌘H | minimize, hide |
 | ⌘Q (Ctrl+⇧Q on Windows/Linux) | quit |
 
-The command bar shows bookmarks, open tabs, history, Chromium pages, commands, and live suggestions from Google or DuckDuckGo. Use ↑↓ to choose, ⏎ to open, and Esc to close. Commands include setting m82 as the default browser, clearing browsing data, importing from other browsers, private tabs, and ad blocking.
+The command bar shows bookmarks, open tabs, history, Chromium pages, commands, and live suggestions from Google or DuckDuckGo. Use ↑↓ to choose, ⏎ to open, and Esc to close. Commands include setting m82 as the default browser, clearing browsing data, importing from other browsers, private tabs, settings, and search shortcuts. For ad blocking, install the extension you prefer, such as uBlock Origin Lite.
 
 Right-click a tab for pin, mute, duplicate, split, folders, and move to another workspace. Right-click a workspace to rename or delete it, or drag a tab onto it.
 
@@ -73,7 +73,6 @@ Right-click a tab for pin, mute, duplicate, split, folders, and move to another 
 - **Folders**: right-click a tab and choose "New Folder with Tab", then drag tabs onto the folder. Click a folder to collapse it, double-click to rename it.
 - **Glance**: ⌥-click a link to preview it over the current page.
 - **Private tabs**: ⌘⇧N opens the Private workspace. Its tabs share an in-memory profile, and none of them go to history, the session, or saved passwords. Closing the last private tab discards its cookies and site data.
-- **Ad and tracker blocking**: EasyList and EasyPrivacy domain rules, refreshed weekly. Turn it off, or allow ads on one site, from the command bar.
 - **Default browser**: "Set m82 as Default Browser" in the command bar. Links from other apps and HTML files open in a new tab.
 - **Import**: from File → Import or the command bar. Importing twice doesn't duplicate anything.
   - Chrome, Brave, Edge, Vivaldi, Chromium: bookmarks, history, cookies (so you stay signed in), passwords, and open tabs with pinned tabs and tab groups. On macOS, allow the Keychain prompt for "<browser> Safe Storage". On Windows, Chrome locks its cookies to itself, so those sites need a new sign-in.
@@ -87,9 +86,9 @@ Right-click a tab for pin, mute, duplicate, split, folders, and move to another 
   - **Your own server**: Tools → Set Up Sync with a Server…, hosted by you on Cloudflare Workers. See [sync-server](sync-server/README.md).
   - **A cloud folder**: Tools → Set Up Sync with a Folder…, then choose a folder in iCloud Drive, Dropbox, Google Drive, or Syncthing.
   - On your other computers, use the same server or folder and the same passphrase.
-  - Synced: bookmarks, history, passwords, spaces, pinned tabs, folders and their tabs, site permissions, search engine, ad-block settings, and accent color. Tabs open on your other computers show up in the command bar.
+  - Synced: bookmarks, history, passwords, spaces, pinned tabs, folders and their tabs, site permissions, search engine and accent color. Tabs open on your other computers show up in the command bar.
   - Not synced: cookies (sign in to sites once on each computer) and extensions.
-- **Settings**: ⌘, (Ctrl+, on Windows and Linux) opens m82's settings: search engine, tab unloading, accent color, ad blocking, clearing data, download folder, sync and imports.
+- **Settings**: ⌘, (Ctrl+, on Windows and Linux) opens m82's settings: search engine, tab unloading, accent color, clearing data, download folder, sync and imports.
 - **Search shortcuts**: type a keyword and a query in the address bar: `yt` YouTube, `gh` GitHub, `w` Wikipedia, `rd` Reddit, `maps` Google Maps, `amz` Amazon, `npm`, `pkg` (pkg.go.dev), `g` Google, `ddg` DuckDuckGo.
 - **Copy URL**: ⌘⇧C (Ctrl+Shift+C) copies the current page's address.
 - **Print and PDF**: ⌘P prints. "Save Page as PDF" in the command bar or File menu saves to your download folder.
@@ -114,7 +113,6 @@ Right-click a tab for pin, mute, duplicate, split, folders, and move to another 
 - Chrome's own password manager and other in-page helpers work only in the Chromium tab. Tabs use m82's password manager instead. Extension content scripts work everywhere.
 - Extension popups see Chrome's tab model, which holds only the Chromium tab. A popup that acts on "the current tab" (`chrome.tabs.query({active: true})`) gets that tab, not the m82 tab you're looking at.
 - Web notifications aren't supported in tabs. Sites get "denied".
-- Ad blocking uses domain rules only. Cosmetic filters and path rules aren't applied, so in-page ads served from the site itself (YouTube, for example) still show.
 - Passkeys work with a phone or security key. Touch ID passkeys need the release build to carry a provisioning profile, and iCloud Keychain passkeys need an entitlement Apple grants to browsers on request.
 - Pages an extension opens on its own, such as an onboarding tab, go into Chrome's hidden tab model and don't appear in the sidebar.
 - Hover peek and theme detection are implemented for macOS only.

@@ -14,8 +14,6 @@ type Settings struct {
 	SidebarWidth     int32         `json:"sidebarWidth"`
 	SidebarCollapsed bool          `json:"sidebarCollapsed"`
 	SkipVersion      string        `json:"skipVersion,omitempty"`
-	AdBlockOff       bool          `json:"adBlockOff,omitempty"`
-	AdAllow          []string      `json:"adAllow,omitempty"`
 	SyncDir          string        `json:"syncDir,omitempty"`
 	SyncDevice       string        `json:"syncDevice,omitempty"`
 	Accent           string        `json:"accent,omitempty"`

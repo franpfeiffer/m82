@@ -40,7 +40,6 @@ func (s *Shell) commands() []command {
 	)
 	out = append(out, command{"Change Accent Color", "accent"})
 	out = append(out, command{"Print…", "print"}, command{"Save Page as PDF", "pdf"})
-	out = append(out, s.adCommands()...)
 	out = append(out, s.syncCommands()...)
 	return append(out, s.importCommands()...)
 }
@@ -93,8 +92,6 @@ func (s *Shell) command(action string) {
 		}
 	case "clear":
 		s.clearData(arg)
-	case "ads":
-		s.adCommand(arg)
 	case "import":
 		s.importFrom(arg)
 	case "passwords":

@@ -121,7 +121,6 @@ func (s *Shell) menuGroups() []menuGroup {
 			{"Downloads", "downloads", "j", modCmd | modShift},
 			{"Extensions", "extensions", "", 0},
 			sep,
-			{"Block Ads", "adblock", "", 0},
 			sep,
 			{"Set Up Sync with a Server…", "sync:server", "", 0},
 			{"Set Up Sync with a Folder…", "sync:setup", "", 0},
@@ -162,7 +161,6 @@ func encodeMenu(groups []menuGroup) string {
 func (s *Shell) menuChecks() map[string]bool {
 	return map[string]bool{
 		"sidebar": !s.settings.SidebarCollapsed,
-		"adblock": !s.settings.AdBlockOff,
 	}
 }
 
@@ -227,12 +225,6 @@ func (s *Shell) onMenu(action string) {
 		s.open("chrome://downloads", true)
 	case "extensions":
 		s.open("chrome://extensions", true)
-	case "adblock":
-		if s.settings.AdBlockOff {
-			s.adCommand("on")
-		} else {
-			s.adCommand("off")
-		}
 	case "tab":
 		s.cycle(n)
 	case "pin":

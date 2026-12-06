@@ -128,6 +128,11 @@ func (t *Tab) pinKey() string {
 	return t.URL
 }
 
+func webURL(u string) bool {
+	p, err := url.Parse(u)
+	return err == nil && (p.Scheme == "http" || p.Scheme == "https")
+}
+
 func chromePage(raw string) bool {
 	u, err := url.Parse(raw)
 	if err != nil {
@@ -306,7 +311,6 @@ func (s *Shell) makeView(url string, chrome bool, ctx cef.ICefRequestContext, de
 		}
 	})
 	s.contextMenu(c)
-	s.blockAds(c)
 	s.trackDownloads(c)
 	s.handlePermissions(c)
 	s.handlePasswords(c)

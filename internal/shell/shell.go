@@ -2,6 +2,8 @@ package shell
 
 import (
 	"io/fs"
+	"os"
+	"path/filepath"
 	"time"
 
 	"github.com/energye/cef/cef"
@@ -39,7 +41,6 @@ type Shell struct {
 	sync          *syncSession
 	updateChecked time.Time
 	updateShown   bool
-	blocker       blocker
 
 	owner   lcl.IComponent
 	win     cef.ICEFWindowComponent_150
@@ -118,7 +119,7 @@ func New(st *store.Store, ui fs.FS, quit func(), version string) *Shell {
 
 func (s *Shell) Start() {
 	pump()
-	s.startBlocker()
+	_ = os.RemoveAll(filepath.Join(s.store.Dir, "filters"))
 	s.owner = lcl.NewComponent(nil)
 	s.dark = systemDark()
 	s.win = cef.NewWindowComponent(s.owner)
@@ -392,7 +393,6 @@ func (s *Shell) tick() {
 			later(func() {
 				s.checkUpdate()
 				s.syncRound()
-				s.refreshBlocker()
 				s.sweep()
 				s.refreshExtensions()
 				_ = s.history.Flush()

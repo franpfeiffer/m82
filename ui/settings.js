@@ -33,10 +33,6 @@ function render(st) {
 
     $("accent").value = st.accent || getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || "#4f6bed";
 
-    $("adblock").textContent = st.adBlock ? "On" : "Off";
-    $("adblock").classList.toggle("on", st.adBlock);
-    $("adblock").onclick = () => send("adblock", { allow: !st.adBlock });
-
     $("downloads").textContent = st.downloads;
     $("downloads").title = st.downloads;
 

@@ -23,7 +23,6 @@ type settingsState struct {
 	Engines    []settingsChoice `json:"engines"`
 	Unload     int              `json:"unload"`
 	Unloads    []int            `json:"unloads"`
-	AdBlock    bool             `json:"adBlock"`
 	Accent     string           `json:"accent"`
 	Downloads  string           `json:"downloads"`
 	Sync       string           `json:"sync"`
@@ -91,7 +90,6 @@ func (s *Shell) pushSettings() {
 		Engines:   []settingsChoice{{string(search.Google), search.Google.Name()}, {string(search.DuckDuckGo), search.DuckDuckGo.Name()}},
 		Unload:    s.settings.UnloadMinutes,
 		Unloads:   unloadChoices,
-		AdBlock:   !s.settings.AdBlockOff,
 		Accent:    s.settings.Accent,
 		Downloads: downloadDir(),
 		Sync:      s.settings.SyncDir,
@@ -123,12 +121,6 @@ func (s *Shell) onSettings(m message) {
 			s.settings.UnloadMinutes = m.To
 			_ = s.store.SaveSettings(s.settings)
 		}
-	case "adblock":
-		arg := "off"
-		if m.Allow {
-			arg = "on"
-		}
-		s.adCommand(arg)
 	case "accent":
 		s.setAccent(m.Text)
 		s.syncSoon()

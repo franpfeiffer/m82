@@ -74,10 +74,8 @@ type syncFolder struct {
 }
 
 type syncSettings struct {
-	Engine  search.Engine `json:"e"`
-	AdOff   bool          `json:"a,omitempty"`
-	AdAllow []string      `json:"w,omitempty"`
-	Accent  string        `json:"c,omitempty"`
+	Engine search.Engine `json:"e"`
+	Accent string        `json:"c,omitempty"`
 }
 
 func (s *Shell) syncCommands() []command {
@@ -437,9 +435,7 @@ func (s *Shell) syncSnapshot(ss *syncSession) (map[string]json.RawMessage, func(
 			local["x:"+origin] = marshal(site)
 		}
 	}
-	allow := slices.Clone(s.settings.AdAllow)
-	slices.Sort(allow)
-	local["settings"] = marshal(syncSettings{s.settings.Engine, s.settings.AdBlockOff, allow, s.settings.Accent})
+	local["settings"] = marshal(syncSettings{s.settings.Engine, s.settings.Accent})
 	deletable := func(k string) bool {
 		switch {
 		case strings.HasPrefix(k, "h:"):
@@ -554,15 +550,11 @@ func (s *Shell) syncApply(ss *syncSession) {
 	if rec, ok := r["settings"]; ok && !rec.D {
 		var x syncSettings
 		if json.Unmarshal(rec.V, &x) == nil {
-			allow := slices.Clone(s.settings.AdAllow)
-			slices.Sort(allow)
 			if x.Accent != "" && !hexColor.MatchString(x.Accent) {
 				x.Accent = s.settings.Accent
 			}
-			if x.Engine != "" && (x.Engine != s.settings.Engine || x.AdOff != s.settings.AdBlockOff || !slices.Equal(x.AdAllow, allow) || x.Accent != s.settings.Accent) {
-				s.settings.Engine, s.settings.AdBlockOff, s.settings.AdAllow, s.settings.Accent = x.Engine, x.AdOff, x.AdAllow, x.Accent
-				s.blocker.off.Store(x.AdOff)
-				s.syncAllowed()
+			if x.Engine != "" && (x.Engine != s.settings.Engine || x.Accent != s.settings.Accent) {
+				s.settings.Engine, s.settings.Accent = x.Engine, x.Accent
 				_ = s.store.SaveSettings(s.settings)
 				s.syncMenu()
 				changed = true
