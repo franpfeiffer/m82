@@ -3,6 +3,7 @@ package shell
 import (
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/energye/cef/cef"
 	cefTypes "github.com/energye/cef/cef/types"
@@ -87,10 +88,23 @@ func (s *Shell) expandGlance() {
 	if g == nil {
 		return
 	}
-	url := g.url
-	from := g.from
-	s.closeGlance()
-	s.openFrom(from, url, true)
+	show(s.glanceBarOV, false)
+	s.dim(false)
+	s.glance = nil
+	s.openFrom(g.from, g.url, true)
+	t, start := s.active, time.Now()
+	var wait func()
+	wait = func() {
+		if t != nil && t.Loading || time.Since(start) < 300*time.Millisecond {
+			if time.Since(start) < 3*time.Second {
+				time.AfterFunc(100*time.Millisecond, func() { later(wait) })
+				return
+			}
+		}
+		show(g.ov, false)
+		g.c.CloseBrowser(true)
+	}
+	wait()
 }
 
 func (s *Shell) dim(on bool) {

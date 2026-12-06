@@ -1,8 +1,6 @@
 package shell
 
 import (
-	"time"
-
 	"github.com/energye/cef/cef"
 )
 
@@ -18,7 +16,6 @@ func (s *Shell) hide(keep []*Tab) {
 		}
 		if !visible && x.view != nil {
 			x.view.SetVisible(false)
-			x.seen = time.Now()
 		}
 	}
 }

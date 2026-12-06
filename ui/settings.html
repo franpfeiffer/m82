@@ -61,10 +61,20 @@ input[type=color] { width: 30px; height: 30px; border: 0; padding: 0; background
             <div class="label"><span>Search engine</span></div>
             <div class="controls" id="engines"></div>
         </div>
+    </section>
+    <section>
+        <h2>Performance</h2>
         <div class="row">
-            <div class="label"><span>Unload background tabs</span><span class="hint">Frees memory from tabs you haven't looked at in a while.</span></div>
-            <div class="controls"><select id="unload"></select></div>
+            <div class="label"><span>Use AV1 video on YouTube</span><span class="hint">Off plays VP9 instead, which most graphics cards decode with less CPU.</span></div>
+            <div class="controls"><button id="av1"></button></div>
         </div>
+        <div class="row">
+            <div class="label"><span>Share processes between sites</span><span class="hint">Uses less memory, but isolates sites from each other less. Applies after restarting m82.</span></div>
+            <div class="controls"><button id="shared"></button></div>
+        </div>
+    </section>
+    <section>
+        <h2>Browser</h2>
         <div class="row" id="defaultRow">
             <div class="label"><span>Default browser</span><span class="hint" id="defaultHint"></span></div>
             <div class="controls"><button id="default">Make Default</button></div>

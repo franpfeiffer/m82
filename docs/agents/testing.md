@@ -26,11 +26,13 @@ The user's daily copy is `/Applications/m82.app` (installed by Homebrew), runnin
 T=$SCRATCH/t82
 mkdir -p "$T" && ditto /Applications/m82.app "$T/m82.app"
 go build -tags CEF150 -ldflags "-X main.keychain=mock" -o "$T/m82.app/Contents/MacOS/m82" .
-codesign -f -s - "$T/m82.app"
+for h in "$T"/m82.app/Contents/Frameworks/m82\ Helper*.app; do cp "$T/m82.app/Contents/MacOS/m82" "$h/Contents/MacOS/$(basename "$h" .app)"; done
+codesign -f -s - --deep "$T/m82.app"
 M82_PROFILE="$SCRATCH/profile" M82_DEBUG_PORT=9333 "$T/m82.app/Contents/MacOS/m82" > "$SCRATCH/run.log" 2>&1 &
 ```
 
 
+- Copy the binary into the helper apps too. Renderers, the GPU process and utilities run from them, so code in renderer hooks (`SetOnContextCreated`) only changes when the helpers do.
 - The log lines `NOTREACHED Observers can only be added once` and signature-validation warnings appear on every launch. Ignore them.
 - Run two instances one after another, not at the same time (for example sync device A, then device B). Concurrent instances are unreliable.
 - Only kill processes by the test copy's pid or path, never by name. A name match would also hit the user's m82.

@@ -88,7 +88,7 @@ Right-click a tab for pin, mute, duplicate, split, folders, and move to another 
   - On your other computers, use the same server or folder and the same passphrase.
   - Synced: bookmarks, history, passwords, spaces, pinned tabs, folders and their tabs, site permissions, search engine and accent color. Tabs open on your other computers show up in the command bar.
   - Not synced: cookies (sign in to sites once on each computer) and extensions.
-- **Settings**: ⌘, (Ctrl+, on Windows and Linux) opens m82's settings: search engine, tab unloading, accent color, clearing data, download folder, sync and imports.
+- **Settings**: ⌘, (Ctrl+, on Windows and Linux) opens m82's settings: search engine, video codec and process sharing, accent color, clearing data, download folder, sync and imports.
 - **Search shortcuts**: type a keyword and a query in the address bar: `yt` YouTube, `gh` GitHub, `w` Wikipedia, `rd` Reddit, `maps` Google Maps, `amz` Amazon, `npm`, `pkg` (pkg.go.dev), `g` Google, `ddg` DuckDuckGo.
 - **Copy URL**: ⌘⇧C (Ctrl+Shift+C) copies the current page's address.
 - **Print and PDF**: ⌘P prints. "Save Page as PDF" in the command bar or File menu saves to your download folder.
@@ -104,7 +104,6 @@ Right-click a tab for pin, mute, duplicate, split, folders, and move to another 
 
 ## Memory
 
-- Tabs you haven't used for `unloadMinutes` (default 10) get their renderer closed. A sleeping tab keeps its URL and title, and it reloads when you select it. Restoring a session loads only the active tab.
 - `process-per-site`, with background networking, Translate, MediaRouter, and OptimizationHints turned off.
 - About 700 MB total with 3 live tabs. That includes the sidebar, the command bar, and the idle Chromium tab, each in its own renderer.
 

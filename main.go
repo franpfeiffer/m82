@@ -3,6 +3,7 @@ package main
 import (
 	"embed"
 	"fmt"
+	"net/url"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -60,7 +61,12 @@ func main() {
 	app.SetRootCache(st.Dir)
 	app.SetCache(st.CacheDir())
 	app.SetDisableBackgroundNetworking(true)
-	disabled := "Translate,MediaRouter,OptimizationHints,AutofillServerCommunication,InterestFeedContentSuggestions,FedCm"
+	settings := st.LoadSettings()
+	disabled := "Translate,MediaRouter,OptimizationHints,AutofillServerCommunication,InterestFeedContentSuggestions,FedCm,BackForwardCache"
+	if settings.SharedProcesses {
+		disabled += ",IsolateOrigins,site-per-process"
+		app.AddCustomCommandLine("disable-site-isolation-trials", "")
+	}
 	if dir := os.Getenv("M82_LOAD_EXTENSION"); dir != "" {
 		disabled += ",DisableLoadExtensionCommandLineSwitch"
 		app.AddCustomCommandLine("load-extension", dir)
@@ -87,6 +93,7 @@ func main() {
 			*result = true
 		})
 	}
+	app.SetEnableGPU(true)
 	app.SetExternalMessagePump(false)
 	app.SetMultiThreadedMessageLoop(false)
 	if runtime.GOOS == "linux" {
@@ -94,6 +101,14 @@ func main() {
 	}
 	if runtime.GOOS == "windows" {
 		app.SetCheckCEFFiles(false)
+	}
+
+	if !settings.AV1 {
+		app.SetOnContextCreated(func(browser cefapi.ICefBrowser, frame cefapi.ICefFrame, ctx cefapi.ICefv8Context) {
+			if u, err := url.Parse(frame.GetUrl()); err == nil && youtube(u.Hostname()) {
+				frame.ExecuteJavaScript(noAV1, "", 0)
+			}
+		})
 	}
 
 	switch {
@@ -108,6 +123,26 @@ func main() {
 	default:
 		app.StartMainProcess()
 	}
+}
+
+const noAV1 = `(() => {
+    const av1 = (t) => /av01/i.test(String(t));
+    const ms = window.MediaSource;
+    if (ms && ms.isTypeSupported) {
+        const supported = ms.isTypeSupported.bind(ms);
+        ms.isTypeSupported = (t) => !av1(t) && supported(t);
+    }
+    const mc = navigator.mediaCapabilities;
+    if (mc && mc.decodingInfo) {
+        const info = mc.decodingInfo.bind(mc);
+        mc.decodingInfo = (c) => c && c.video && av1(c.video.contentType) ? Promise.resolve({ supported: false, smooth: false, powerEfficient: false }) : info(c);
+    }
+    const play = HTMLMediaElement.prototype.canPlayType;
+    HTMLMediaElement.prototype.canPlayType = function (t) { return av1(t) ? "" : play.call(this, t); };
+})();`
+
+func youtube(host string) bool {
+	return host == "youtube.com" || strings.HasSuffix(host, ".youtube.com") || host == "youtube-nocookie.com" || strings.HasSuffix(host, ".youtube-nocookie.com")
 }
 
 func mainProcess() bool {

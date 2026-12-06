@@ -35,7 +35,7 @@
 - The ticker in `shell.go`:
   - every 60ms: sidebar hover/peek, incoming URLs from other instances, native menu actions
   - every 1s: theme
-  - every 30s: update check, sync round, sleeping tabs, extensions, history flush
+  - every 30s: update check, sync round, extensions, history flush
 - `commands.go` holds the palette command registry. Most menu items, keys and palette entries end in `s.command(name, arg)`.
 - `keys.go` `onPreKey` consumes shortcuts before the page sees them, so the native menu and the key handler never both fire.
 - macOS native code is cgo Objective-C in `platform_darwin.go`:

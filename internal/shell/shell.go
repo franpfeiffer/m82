@@ -214,15 +214,10 @@ func (s *Shell) layout() {
 
 func (s *Shell) apply() {
 	collapsed := s.settings.SidebarCollapsed
-	right := int32(0)
-	if collapsed {
-		right = gap
-	}
 	box := s.column.SetToBoxLayout(cef.TCefBoxLayoutSettings{
 		CrossAxisAlignment:  cefTypes.CEF_AXIS_ALIGNMENT_STRETCH,
 		DefaultFlex:         1,
 		BetweenChildSpacing: gap,
-		InsideBorderInsets:  cef.TCefInsets{Top: gap, Left: gap, Bottom: gap, Right: right},
 	})
 	box.SetFlexForView(s.content.AsView(), 3)
 	box.SetFlexForView(s.dev.AsView(), 2)
@@ -393,7 +388,6 @@ func (s *Shell) tick() {
 			later(func() {
 				s.checkUpdate()
 				s.syncRound()
-				s.sweep()
 				s.refreshExtensions()
 				_ = s.history.Flush()
 			})

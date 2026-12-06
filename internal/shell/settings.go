@@ -1,7 +1,6 @@
 package shell
 
 import (
-	"slices"
 	"time"
 
 	"github.com/energye/cef/cef"
@@ -9,8 +8,6 @@ import (
 
 	"m82/internal/search"
 )
-
-var unloadChoices = []int{0, 5, 10, 30, 60}
 
 type settingsChoice struct {
 	ID   string `json:"id"`
@@ -21,9 +18,9 @@ type settingsState struct {
 	Version    string           `json:"version"`
 	Engine     string           `json:"engine"`
 	Engines    []settingsChoice `json:"engines"`
-	Unload     int              `json:"unload"`
-	Unloads    []int            `json:"unloads"`
 	Accent     string           `json:"accent"`
+	AV1        bool             `json:"av1"`
+	Shared     bool             `json:"shared"`
 	Downloads  string           `json:"downloads"`
 	Sync       string           `json:"sync"`
 	SyncLocked bool             `json:"syncLocked"`
@@ -88,9 +85,9 @@ func (s *Shell) pushSettings() {
 		Version:   s.version,
 		Engine:    string(s.settings.Engine),
 		Engines:   []settingsChoice{{string(search.Google), search.Google.Name()}, {string(search.DuckDuckGo), search.DuckDuckGo.Name()}},
-		Unload:    s.settings.UnloadMinutes,
-		Unloads:   unloadChoices,
 		Accent:    s.settings.Accent,
+		AV1:       s.settings.AV1,
+		Shared:    s.settings.SharedProcesses,
 		Downloads: downloadDir(),
 		Sync:      s.settings.SyncDir,
 	}
@@ -116,11 +113,12 @@ func (s *Shell) onSettings(m message) {
 			s.push()
 			s.syncSoon()
 		}
-	case "unload":
-		if slices.Contains(unloadChoices, m.To) {
-			s.settings.UnloadMinutes = m.To
-			_ = s.store.SaveSettings(s.settings)
-		}
+	case "av1":
+		s.settings.AV1 = m.Allow
+		_ = s.store.SaveSettings(s.settings)
+	case "shared":
+		s.settings.SharedProcesses = m.Allow
+		_ = s.store.SaveSettings(s.settings)
 	case "accent":
 		s.setAccent(m.Text)
 		s.syncSoon()

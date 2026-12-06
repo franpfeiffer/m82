@@ -10,7 +10,6 @@ import (
 
 type Settings struct {
 	Engine           search.Engine `json:"engine"`
-	UnloadMinutes    int           `json:"unloadMinutes"`
 	SidebarWidth     int32         `json:"sidebarWidth"`
 	SidebarCollapsed bool          `json:"sidebarCollapsed"`
 	SkipVersion      string        `json:"skipVersion,omitempty"`
@@ -18,6 +17,8 @@ type Settings struct {
 	SyncDevice       string        `json:"syncDevice,omitempty"`
 	Accent           string        `json:"accent,omitempty"`
 	DownloadDir      string        `json:"downloadDir,omitempty"`
+	AV1              bool          `json:"av1,omitempty"`
+	SharedProcesses  bool          `json:"sharedProcesses,omitempty"`
 }
 
 type SavedTab struct {
@@ -79,13 +80,10 @@ func (s *Store) CacheDir() string {
 }
 
 func (s *Store) LoadSettings() Settings {
-	v := Settings{Engine: search.Google, UnloadMinutes: 10, SidebarWidth: 260}
+	v := Settings{Engine: search.Google, SidebarWidth: 260}
 	s.read("settings.json", &v)
 	if !v.Engine.Valid() {
 		v.Engine = search.Google
-	}
-	if v.UnloadMinutes < 0 {
-		v.UnloadMinutes = 0
 	}
 	if v.SidebarWidth < 180 || v.SidebarWidth > 600 {
 		v.SidebarWidth = 260
