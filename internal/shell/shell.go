@@ -239,7 +239,7 @@ func (s *Shell) place() {
 	w := s.settings.SidebarWidth
 	x := s.width - w
 	if !mac && !s.sideShown() {
-		x, w = s.width, 0
+		x, w = s.width-1, 1
 		if linux {
 			x, w = s.width-edge, s.settings.SidebarWidth
 		}
