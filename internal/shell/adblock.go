@@ -51,9 +51,11 @@ func (s *Shell) startBlocker() {
 	s.blocker.off.Store(s.settings.AdBlockOff)
 	s.syncAllowed()
 	dir := s.filterDir()
+	s.blocker.checked = time.Now()
 	go func() {
 		s.blocker.filter.Store(adblock.Load(dir))
-		if adblock.Stale(dir) && adblock.Refresh(dir) == nil {
+		if adblock.Stale(dir) {
+			_ = adblock.Refresh(dir)
 			s.blocker.filter.Store(adblock.Load(dir))
 		}
 	}()
@@ -66,7 +68,8 @@ func (s *Shell) refreshBlocker() {
 	s.blocker.checked = time.Now()
 	dir := s.filterDir()
 	go func() {
-		if adblock.Stale(dir) && adblock.Refresh(dir) == nil {
+		if adblock.Stale(dir) {
+			_ = adblock.Refresh(dir)
 			s.blocker.filter.Store(adblock.Load(dir))
 		}
 	}()

@@ -59,6 +59,9 @@ func (s *Shell) trackDownloads(c cef.IChromium_150) {
 		case item.IsCanceled():
 			d.State = "canceled"
 		}
+		if d.State != "progress" {
+			release(d.Path)
+		}
 		cancel := s.cancels[d.ID]
 		later(func() { s.updateDownload(d) })
 		if cancel && d.State == "progress" {
@@ -194,6 +197,12 @@ func unique(path string) string {
 	}
 	reserved.paths[p] = true
 	return p
+}
+
+func release(p string) {
+	reserved.Lock()
+	delete(reserved.paths, p)
+	reserved.Unlock()
 }
 
 func numbered(path string, i int) string {

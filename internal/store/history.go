@@ -67,7 +67,7 @@ func (h *History) Import(list []Visit) int {
 		if v.Title == "" {
 			v.Title = x.Title
 		}
-		v.Count += x.Count
+		v.Count = max(v.Count, x.Count)
 		v.Last = max(v.Last, x.Last)
 		h.dirty = true
 	}

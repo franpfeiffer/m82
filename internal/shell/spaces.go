@@ -115,6 +115,9 @@ func (s *Shell) deleteSpace(id int) {
 		return
 	}
 	s.spaces = append(s.spaces[:i], s.spaces[i+1:]...)
+	if s.lastNormal == id {
+		s.lastNormal = heir
+	}
 	for _, t := range s.tabs {
 		if t.Space == id {
 			t.Space = heir

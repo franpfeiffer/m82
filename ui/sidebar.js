@@ -18,6 +18,7 @@ let downloads = [];
 
 let state = { tabs: [], active: 0, engine: "google", canBack: false, canForward: false, collapsed: false, peeking: false };
 let dragFrom = -1;
+let folderClick = 0;
 let lastFind = "";
 let match = { ordinal: 0, total: 0 };
 
@@ -91,12 +92,14 @@ function row(t, index) {
     li.ondblclick = () => send("pin", { id: t.id });
     li.oncontextmenu = (e) => { e.preventDefault(); tabMenu(t, e); };
     li.ondragstart = (e) => { dragFrom = index; e.dataTransfer.setData("text/m82-tab", String(t.id)); };
+    li.ondragend = () => { dragFrom = -1; };
     li.ondragover = (e) => { e.preventDefault(); li.classList.add("drop"); };
     li.ondragleave = () => li.classList.remove("drop");
     li.ondrop = (e) => {
         e.preventDefault();
         li.classList.remove("drop");
-        if (dragFrom >= 0) send("move", { from: dragFrom, to: index });
+        const id = Number(e.dataTransfer.getData("text/m82-tab"));
+        if (dragFrom >= 0 && id) send("move", { id, to: t.id });
         dragFrom = -1;
     };
     return li;
@@ -136,8 +139,11 @@ function folderGroup(f) {
     const count = document.createElement("span");
     count.className = "count";
     head.append(count);
-    head.onclick = () => send("toggleFolder", { id: f.id });
-    head.ondblclick = (e) => { e.preventDefault(); renamingFolder = f.id; render(); };
+    head.onclick = () => {
+        clearTimeout(folderClick);
+        folderClick = setTimeout(() => send("toggleFolder", { id: f.id }), 250);
+    };
+    head.ondblclick = (e) => { e.preventDefault(); clearTimeout(folderClick); renamingFolder = f.id; render(); };
     head.oncontextmenu = (e) => { e.preventDefault(); folderMenu(f, e); };
     head.ondragover = (e) => { if (dragFrom >= 0) { e.preventDefault(); head.classList.add("drop"); } };
     head.ondragleave = () => head.classList.remove("drop");

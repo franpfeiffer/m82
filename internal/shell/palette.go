@@ -291,7 +291,7 @@ func (s *Shell) onSidebar(m message) {
 			s.mute(t)
 		}
 	case "move":
-		s.move(m.From, m.To)
+		s.move(s.index(s.find(m.ID)), s.index(s.find(m.To)))
 	case "back":
 		s.back()
 	case "forward":

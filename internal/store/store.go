@@ -112,11 +112,14 @@ func (s *Store) SaveSession(v Session) error {
 }
 
 func (s *Store) read(name string, v any) {
-	b, err := os.ReadFile(filepath.Join(s.Dir, name))
+	path := filepath.Join(s.Dir, name)
+	b, err := os.ReadFile(path)
 	if err != nil {
 		return
 	}
-	_ = json.Unmarshal(b, v)
+	if json.Unmarshal(b, v) != nil {
+		_ = os.Rename(path, path+".corrupt")
+	}
 }
 
 func (s *Store) write(name string, v any) error {
@@ -124,9 +127,24 @@ func (s *Store) write(name string, v any) error {
 	if err != nil {
 		return err
 	}
-	path := filepath.Join(s.Dir, name)
+	return WriteFile(filepath.Join(s.Dir, name), b)
+}
+
+func WriteFile(path string, b []byte) error {
 	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, b, 0o600); err != nil {
+	f, err := os.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600)
+	if err != nil {
+		return err
+	}
+	_, err = f.Write(b)
+	if err == nil {
+		err = f.Sync()
+	}
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	if err != nil {
+		_ = os.Remove(tmp)
 		return err
 	}
 	return os.Rename(tmp, path)

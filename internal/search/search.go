@@ -47,6 +47,9 @@ func Resolve(input string, e Engine) string {
 	if strings.ContainsAny(s, " \t\n") {
 		return e.Query(s)
 	}
+	if at := strings.IndexByte(s, '@'); at >= 0 && !strings.Contains(s[:at], "/") && !strings.Contains(s, "://") {
+		return e.Query(s)
+	}
 	if u, err := url.Parse(s); err == nil && u.Scheme != "" && u.Opaque == "" && u.Host != "" {
 		return s
 	}
@@ -61,13 +64,25 @@ func Resolve(input string, e Engine) string {
 	if h, _, err := net.SplitHostPort(host); err == nil {
 		host = h
 	}
-	if host == "localhost" || net.ParseIP(strings.Trim(host, "[]")) != nil {
+	if host == "localhost" || net.ParseIP(strings.Trim(host, "[]")) != nil || localTLD(host) {
 		return "http://" + s
 	}
 	if i := strings.LastIndexByte(host, '.'); i > 0 && i < len(host)-1 && isTLD(host[i+1:]) {
 		return "https://" + s
 	}
 	return e.Query(s)
+}
+
+func localTLD(host string) bool {
+	i := strings.LastIndexByte(host, '.')
+	if i < 0 {
+		return false
+	}
+	switch strings.ToLower(host[i+1:]) {
+	case "local", "test", "localhost", "internal", "lan", "home":
+		return true
+	}
+	return false
 }
 
 func isTLD(s string) bool {

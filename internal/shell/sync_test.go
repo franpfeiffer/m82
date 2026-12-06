@@ -114,3 +114,28 @@ func TestSyncFoldersAndPermissions(t *testing.T) {
 		t.Fatalf("closed folder stayed: %v %d", b.folders, len(b.tabs))
 	}
 }
+
+func TestSyncFolderDuplicatesAndBlankTabs(t *testing.T) {
+	a, b := syncShell(t, "a"), syncShell(t, "b")
+	a.folders = []store.Folder{{ID: 1, Name: "Work", Space: 1}}
+	a.folderTab("https://same.example/", 1)
+	b.folders = []store.Folder{{ID: 1, Name: "Work", Space: 1}}
+	b.folderTab("https://same.example/", 1)
+	round(5, a)
+	round(1, b, a)
+	round(10, a, b)
+	round(11, b, a)
+	if got := folderURLs(a, "Work"); len(got) != 1 {
+		t.Fatalf("a duplicated: %v", got)
+	}
+	if got := folderURLs(b, "Work"); len(got) != 1 {
+		t.Fatalf("b duplicated: %v", got)
+	}
+
+	a.tabs[0].URL = "about:blank"
+	round(20, a, b)
+	round(21, b, a)
+	if len(folderURLs(a, "Work")) != 1 || len(folderURLs(b, "Work")) != 1 {
+		t.Fatalf("blank tab closed: a %v b %v", folderURLs(a, "Work"), folderURLs(b, "Work"))
+	}
+}

@@ -8,8 +8,10 @@ import (
 	"runtime"
 	"strings"
 
+	cefapi "github.com/energye/cef/cef"
 	cefTypes "github.com/energye/cef/cef/types"
 	"github.com/energye/energy/v3/cef"
+	"github.com/energye/lcl/lcl"
 
 	"m82/internal/shell"
 	"m82/internal/store"
@@ -71,6 +73,19 @@ func main() {
 	if port := os.Getenv("M82_DEBUG_PORT"); port != "" {
 		app.AddCustomCommandLine("remote-debugging-port", port)
 		app.AddCustomCommandLine("remote-allow-origins", "http://127.0.0.1:"+port)
+	}
+	if a, ok := app.ICefApplication.(cefapi.ICefApplication_150); ok && runtime.GOOS != "darwin" {
+		a.SetOnAlreadyRunningAppRelaunch(func(cl cefapi.ICefCommandLine, dir string, result *bool) {
+			args := lcl.AsStrings(lcl.NewStringList())
+			cl.GetArguments(&args)
+			var out []string
+			for i := int32(0); i < args.Count(); i++ {
+				out = append(out, args.Strings(i))
+			}
+			args.Free()
+			shell.Listen(out)
+			*result = true
+		})
 	}
 	app.SetExternalMessagePump(false)
 	app.SetMultiThreadedMessageLoop(false)

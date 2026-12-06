@@ -13,9 +13,9 @@
         if (el === pw) break;
         if (visible(el) && (el.type === "email" || /^(text|tel|)$/.test(el.type))) field = el;
     }
-    if (!field && !pw) {
+    if (!pw) {
         const a = document.activeElement;
-        if (a && a.tagName === "INPUT" && visible(a)) field = a;
+        if (a && a.tagName === "INPUT" && visible(a) && (a.type === "email" || /^(text|tel|)$/.test(a.type))) field = a;
     }
     set(field, user);
     set(pw, pass);

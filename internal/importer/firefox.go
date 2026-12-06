@@ -228,11 +228,11 @@ func (s Source) Session() (*Session, error) {
 		}
 		raw, err := DecodeMozLZ4(b)
 		if err != nil {
-			return nil, err
+			continue
 		}
 		sess, err := ParseSession(raw)
 		if err != nil {
-			return nil, err
+			continue
 		}
 		if len(sess.Tabs) > 0 {
 			return sess, nil

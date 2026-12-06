@@ -75,7 +75,7 @@ function omnibox(q, list, opts) {
     q.addEventListener("input", (e) => {
         seq++;
         typed = q.value;
-        inline = !(e.inputType || "").startsWith("delete") && q.selectionStart === q.value.length;
+        inline = !e.isComposing && !(e.inputType || "").startsWith("delete") && q.selectionStart === q.value.length;
         selected = 0;
         const t = q.value.trim().toLowerCase();
         suggestions = t ? suggestions.filter((s) => s.title.toLowerCase().startsWith(t)) : [];
@@ -85,6 +85,7 @@ function omnibox(q, list, opts) {
     });
 
     q.addEventListener("keydown", (e) => {
+        if (e.isComposing || e.keyCode === 229) return;
         const n = list.children.length;
         if (e.key === "ArrowDown") { e.preventDefault(); if (n) { selected = (selected + 1) % n; mark(); } }
         else if (e.key === "ArrowUp") { e.preventDefault(); if (n) { selected = (selected - 1 + n) % n; mark(); } }

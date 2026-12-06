@@ -1,6 +1,7 @@
 package shell
 
 import (
+	"path/filepath"
 	"regexp"
 	"strings"
 	"time"
@@ -163,6 +164,13 @@ func (s *Shell) openIncoming() {
 		return
 	}
 	for _, u := range list {
+		if filepath.IsAbs(u) {
+			p := filepath.ToSlash(u)
+			if !strings.HasPrefix(p, "/") {
+				p = "/" + p
+			}
+			u = "file://" + p
+		}
 		s.open(u, true)
 	}
 	activateApp()

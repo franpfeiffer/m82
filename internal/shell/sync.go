@@ -338,7 +338,7 @@ func (s *Shell) syncMerge(ss *syncSession, others []syncer.Payload, readErr erro
 		go func() {
 			err := syncer.Write(ss.dir, ss.key, payload)
 			if b, e := syncer.Seal(ss.key, payload.Records); e == nil {
-				_ = atomicWrite(state, b)
+				_ = store.WriteFile(state, b)
 			}
 			later(func() {
 				ss.writing = false
@@ -411,16 +411,22 @@ func (s *Shell) syncSnapshot(ss *syncSession) (map[string]json.RawMessage, func(
 		}
 		local["f:"+f.SyncID] = marshal(syncFolder{f.Name, s.spaces[w].SyncID})
 		for _, t := range s.tabs {
-			if t.Folder != f.ID || !webURL(t.URL) {
+			if t.Folder != f.ID {
+				continue
+			}
+			k := "t:" + f.SyncID + "\n" + t.Key
+			r, ok := ss.records[k]
+			live := t.Key != "" && ok && !r.D
+			if live && (t.URL == t.syncURL || !webURL(t.URL)) {
+				local[k] = r.V
+				continue
+			}
+			if !webURL(t.URL) {
 				continue
 			}
 			if t.Key == "" {
 				t.Key = randomID()
-			}
-			k := "t:" + f.SyncID + "\n" + t.Key
-			if r, ok := ss.records[k]; ok && !r.D && t.URL == t.syncURL {
-				local[k] = r.V
-				continue
+				k = "t:" + f.SyncID + "\n" + t.Key
 			}
 			local[k] = marshal(syncFolderTab{U: t.URL, T: t.Title})
 			t.syncURL = t.URL
@@ -450,14 +456,6 @@ func randomID() string {
 	b := make([]byte, 8)
 	_, _ = rand.Read(b)
 	return hex.EncodeToString(b)
-}
-
-func atomicWrite(path string, b []byte) error {
-	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, b, 0o600); err != nil {
-		return err
-	}
-	return os.Rename(tmp, path)
 }
 
 func keep(local map[string]json.RawMessage, records syncer.Records, k, title string) {
@@ -663,7 +661,12 @@ func (s *Shell) syncFolders(r syncer.Records) bool {
 	}
 	var doomed []*Tab
 	for _, t := range s.tabs {
-		if i := s.folderIndex(t.Folder); i >= 0 && t != s.active && t.Key != "" && s.folders[i].SyncID != "" && gone[s.folders[i].SyncID+"\n"+t.Key] {
+		if i := s.folderIndex(t.Folder); i >= 0 && t.Key != "" && s.folders[i].SyncID != "" && gone[s.folders[i].SyncID+"\n"+t.Key] {
+			if t == s.active {
+				t.Folder, t.Key = 0, ""
+				changed = true
+				continue
+			}
 			doomed = append(doomed, t)
 		}
 	}
@@ -740,23 +743,41 @@ func (s *Shell) syncFolders(r syncer.Records) bool {
 func (s *Shell) fillFolder(f store.Folder, want []syncFolderTab) bool {
 	changed := false
 	have := map[string]*Tab{}
+	first := map[string]string{}
+	pick := func(u, k string) {
+		if k != "" && (first[u] == "" || k < first[u]) {
+			first[u] = k
+		}
+	}
 	at := len(s.tabs)
 	for i, t := range s.tabs {
 		if t.Folder == f.ID {
-			if t.Key != "" {
-				have[t.Key] = t
-			}
+			pick(t.URL, t.Key)
 			at = i + 1
+		}
+	}
+	for _, x := range want {
+		pick(x.U, x.key)
+	}
+	for _, t := range s.tabs {
+		if t.Folder == f.ID && t.Key != "" {
+			if k := first[t.URL]; k < t.Key && have[k] == nil {
+				t.Key = k
+			}
+			have[t.Key] = t
 		}
 	}
 	slices.SortFunc(want, func(a, b syncFolderTab) int { return strings.Compare(a.key, b.key) })
 	for _, x := range want {
 		if t := have[x.key]; t != nil {
-			t.syncURL = x.U
 			if t.chromium == nil && t.URL != x.U {
 				t.URL, t.Title = x.U, x.T
 				changed = true
 			}
+			t.syncURL = t.URL
+			continue
+		}
+		if first[x.U] != x.key {
 			continue
 		}
 		t := s.newTab(x.U, x.T, false)

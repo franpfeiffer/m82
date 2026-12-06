@@ -21,6 +21,7 @@ const (
 	vkRight     = 0x27
 	vkDown      = 0x28
 	vkF5        = 0x74
+	vkF11       = 0x7A
 	vkF12       = 0x7B
 	vkNumpad0   = 0x60
 	vkNumpad1   = 0x61
@@ -148,6 +149,8 @@ func (s *Shell) shortcut(key int32, m keyMods) func() {
 		return s.reload
 	case key == vkF12 && !m.mod:
 		return s.devtools
+	case !mac && key == vkF11 && !m.mod:
+		return func() { s.win.SetIsFullscreen(!s.win.IsFullscreen()) }
 	case !mac && m.alt && !m.mod && key == vkLeft:
 		return s.back
 	case !mac && m.alt && !m.mod && key == vkRight:
@@ -225,7 +228,13 @@ func (s *Shell) shortcut(key int32, m keyMods) func() {
 		}
 		return s.bookmark
 	case 'Y':
-		return func() { s.open("chrome://history", true) }
+		if mac {
+			return func() { s.open("chrome://history", true) }
+		}
+	case 'H':
+		if !mac {
+			return func() { s.open("chrome://history", true) }
+		}
 	case 'J':
 		if m.shift {
 			return func() { s.open("chrome://downloads", true) }
@@ -233,9 +242,13 @@ func (s *Shell) shortcut(key int32, m keyMods) func() {
 	case vkComma:
 		return func() { s.open("chrome://settings", true) }
 	case vkOpen:
-		return s.back
+		if mac {
+			return s.back
+		}
 	case vkClose:
-		return s.forward
+		if mac {
+			return s.forward
+		}
 	case vkPlus, vkAdd:
 		return func() { s.zoom(1) }
 	case vkMinus, vkSubtract:
@@ -433,6 +446,9 @@ func (s *Shell) findText(text string, forward bool) {
 
 func (s *Shell) stopFind() {
 	s.finding = false
+	if linux && s.peeking && s.settings.SidebarCollapsed {
+		s.peek(false)
+	}
 	if c := s.ready(); c != nil {
 		c.StopFinding(true)
 	}

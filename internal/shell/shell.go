@@ -135,7 +135,7 @@ func (s *Shell) Start() {
 	s.win.SetOnCanMaximize(func(sender lcl.IObject, w cef.ICefWindow, r *bool) { *r = true })
 	s.win.SetOnCanMinimize(func(sender lcl.IObject, w cef.ICefWindow, r *bool) { *r = true })
 	s.win.SetOnWindowBoundsChanged(func(sender lcl.IObject, w cef.ICefWindow, b cef.TCefRect) {
-		s.screenX, s.screenY, s.width, s.height = b.X, b.Y, b.Width, b.Height
+		s.measure(b)
 		s.place()
 	})
 	s.win.SetOnCanClose(s.canClose)
@@ -160,8 +160,7 @@ func (s *Shell) build() {
 	s.glanceBarOV = s.win.AddOverlayView(s.glanceUI.view.BrowserView(), cefTypes.CEF_DOCKING_MODE_CUSTOM, true)
 	show(s.glanceBarOV, false)
 
-	b := s.win.BoundsInScreen()
-	s.screenX, s.screenY, s.width, s.height = b.X, b.Y, b.Width, b.Height
+	s.measure(s.win.BoundsInScreen())
 	s.built = true
 	s.apply()
 	s.win.Show()
@@ -256,6 +255,13 @@ func (s *Shell) place() {
 	show(s.paletteOV, s.paletteOpen)
 	s.placeExtension()
 	s.placeGlance()
+}
+
+func (s *Shell) measure(b cef.TCefRect) {
+	if windows {
+		b = s.win.ClientAreaBoundsInScreen()
+	}
+	s.screenX, s.screenY, s.width, s.height = b.X, b.Y, b.Width, b.Height
 }
 
 func (s *Shell) sideShown() bool {

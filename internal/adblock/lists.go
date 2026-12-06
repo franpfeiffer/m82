@@ -16,7 +16,10 @@ var Lists = []string{
 	"https://easylist.to/easylist/easyprivacy.txt",
 }
 
-const maxAge = 7 * 24 * time.Hour
+const (
+	maxAge  = 7 * 24 * time.Hour
+	maxList = 32 << 20
+)
 
 func Load(dir string) *Filter {
 	f := New()
@@ -73,18 +76,20 @@ func download(u, dst string) error {
 	if resp.StatusCode != http.StatusOK {
 		return fmt.Errorf("%s: %s", u, resp.Status)
 	}
-	tmp := dst + ".tmp"
-	out, err := os.Create(tmp)
+	out, err := os.CreateTemp(filepath.Dir(dst), ".list-*")
 	if err != nil {
 		return err
 	}
-	if _, err := io.Copy(out, io.LimitReader(resp.Body, 32<<20)); err != nil {
-		out.Close()
-		os.Remove(tmp)
+	n, err := io.Copy(out, io.LimitReader(resp.Body, maxList+1))
+	if err == nil && n > maxList {
+		err = fmt.Errorf("%s: list is too big", u)
+	}
+	if cerr := out.Close(); err == nil {
+		err = cerr
+	}
+	if err != nil {
+		os.Remove(out.Name())
 		return err
 	}
-	if err := out.Close(); err != nil {
-		return err
-	}
-	return os.Rename(tmp, dst)
+	return os.Rename(out.Name(), dst)
 }

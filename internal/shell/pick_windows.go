@@ -12,7 +12,7 @@ const owner = "Add-Type -AssemblyName System.Windows.Forms; $o = New-Object Syst
 
 func powershell(script string, done func(string)) {
 	go func() {
-		cmd := exec.Command("powershell", "-NoProfile", "-STA", "-Command", script)
+		cmd := exec.Command("powershell", "-NoProfile", "-STA", "-Command", "[Console]::OutputEncoding = [Text.Encoding]::UTF8; "+script)
 		cmd.SysProcAttr = &syscall.SysProcAttr{CreationFlags: createNoWindow}
 		out, err := cmd.Output()
 		if v := strings.TrimRight(string(out), "\r\n"); err == nil && v != "" {
