@@ -19,6 +19,7 @@ type Tab struct {
 	Title   string
 	Icon    string
 	Pinned  bool
+	Home    string
 	Loading bool
 	Chrome  bool
 	Audible bool
@@ -89,6 +90,9 @@ func (s *Shell) restore() {
 	s.lastNormal = s.space
 	for _, st := range sess.Tabs {
 		t := s.newTab(st.URL, st.Title, st.Pinned)
+		if st.Pinned && st.Home != "" {
+			t.Home = st.Home
+		}
 		if s.spaceIndex(st.Workspace) >= 0 {
 			t.Space = st.Workspace
 		} else {
@@ -106,7 +110,18 @@ func (s *Shell) restore() {
 
 func (s *Shell) newTab(url, title string, pinned bool) *Tab {
 	s.nextID++
-	return &Tab{ID: s.nextID, URL: url, Title: title, Pinned: pinned, Space: s.space, Private: s.space == privateSpace, Chrome: chromePage(url) && s.chromeTab() == nil}
+	t := &Tab{ID: s.nextID, URL: url, Title: title, Pinned: pinned, Space: s.space, Private: s.space == privateSpace, Chrome: chromePage(url) && s.chromeTab() == nil}
+	if pinned {
+		t.Home = url
+	}
+	return t
+}
+
+func (t *Tab) pinKey() string {
+	if t.Home != "" {
+		return t.Home
+	}
+	return t.URL
 }
 
 func chromePage(raw string) bool {
@@ -689,7 +704,7 @@ func (s *Shell) save() {
 		if t == s.active {
 			sess.Active = len(sess.Tabs)
 		}
-		sess.Tabs = append(sess.Tabs, store.SavedTab{URL: t.URL, Title: t.Title, Pinned: t.Pinned, Workspace: t.Space, Folder: t.Folder})
+		sess.Tabs = append(sess.Tabs, store.SavedTab{URL: t.URL, Title: t.Title, Pinned: t.Pinned, Home: t.Home, Workspace: t.Space, Folder: t.Folder})
 	}
 	_ = s.store.SaveSession(sess)
 }

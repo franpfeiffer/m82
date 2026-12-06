@@ -25,6 +25,7 @@ type SavedTab struct {
 	URL       string `json:"url"`
 	Title     string `json:"title"`
 	Pinned    bool   `json:"pinned"`
+	Home      string `json:"home,omitempty"`
 	Workspace int    `json:"workspace,omitempty"`
 	Folder    int    `json:"folder,omitempty"`
 }

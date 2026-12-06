@@ -126,7 +126,10 @@ func (s *Shell) togglePin(t *Tab) {
 		return
 	}
 	t.Pinned = !t.Pinned
-	if !t.Pinned {
+	t.Home = ""
+	if t.Pinned {
+		t.Home = t.URL
+	} else {
 		t.Space = s.space
 	}
 	s.changed()
@@ -139,6 +142,6 @@ func (s *Shell) moveToSpace(t *Tab, id int) {
 	if s.inPair(t) {
 		s.pair = [2]*Tab{}
 	}
-	t.Space, t.Pinned = id, false
+	t.Space, t.Pinned, t.Home = id, false, ""
 	s.activate(t)
 }

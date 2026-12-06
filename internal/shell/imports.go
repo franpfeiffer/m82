@@ -140,7 +140,7 @@ func (s *Shell) importSession(name string, sess *importer.Session) (spaces, tabs
 	}
 	open := map[string]bool{}
 	for _, t := range s.tabs {
-		open[tabKey(t.URL, t.Pinned, t.Space)] = true
+		open[tabKey(t.pinKey(), t.Pinned, t.Space)] = true
 	}
 	for _, it := range sess.Tabs {
 		pinned := it.Essential || it.Pinned && len(sess.Spaces) == 0

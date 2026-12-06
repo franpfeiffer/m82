@@ -22,7 +22,7 @@ func (s *Shell) newFolder(t *Tab) {
 	}
 	id++
 	if t.Pinned {
-		t.Pinned = false
+		t.Pinned, t.Home = false, ""
 		t.Space = s.space
 	}
 	s.folders = append(s.folders, store.Folder{ID: id, Name: "New Folder", Space: t.Space})
@@ -39,7 +39,7 @@ func (s *Shell) addToFolder(t *Tab, id int) {
 	if s.inPair(t) && s.folders[i].Space != t.Space {
 		s.pair = [2]*Tab{}
 	}
-	t.Pinned = false
+	t.Pinned, t.Home = false, ""
 	t.Space = s.folders[i].Space
 	t.Folder = id
 	last := -1

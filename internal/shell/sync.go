@@ -319,10 +319,10 @@ func (s *Shell) syncSnapshot(ss *syncSession) (map[string]json.RawMessage, func(
 		}
 	}
 	for _, t := range s.tabs {
-		if !t.Pinned || t.Private || !webURL(t.URL) {
+		if !t.Pinned || t.Private || !webURL(t.pinKey()) {
 			continue
 		}
-		k := "n:" + t.URL
+		k := "n:" + t.pinKey()
 		if r, ok := ss.records[k]; ok && !r.D {
 			local[k] = r.V
 		} else {
@@ -476,8 +476,8 @@ func (s *Shell) syncPins(r syncer.Records) bool {
 		if !t.Pinned || t.Private {
 			continue
 		}
-		have[t.URL] = true
-		if _, ok := live[t.URL]; !ok && gone[t.URL] {
+		have[t.pinKey()] = true
+		if _, ok := live[t.pinKey()]; !ok && gone[t.pinKey()] {
 			doomed = append(doomed, t)
 		}
 	}

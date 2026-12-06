@@ -387,6 +387,9 @@ func (s *Shell) reopen() {
 	s.closed = s.closed[:n-1]
 	t := s.open(saved.URL, true)
 	t.Title, t.Pinned = saved.Title, saved.Pinned
+	if t.Pinned {
+		t.Home = t.URL
+	}
 	s.changed()
 }
 
