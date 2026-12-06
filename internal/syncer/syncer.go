@@ -70,6 +70,9 @@ func Folder(dir string) string {
 }
 
 func Exists(dir string) bool {
+	if Remote(dir) {
+		return false
+	}
 	_, err := os.Stat(filepath.Join(Folder(dir), configName))
 	return err == nil
 }
@@ -79,6 +82,9 @@ func derive(pass string, salt []byte) ([]byte, error) {
 }
 
 func Create(dir, pass string) ([]byte, error) {
+	if Remote(dir) {
+		return createRemote(dir, pass)
+	}
 	if Exists(dir) {
 		return Unlock(dir, pass)
 	}
@@ -106,6 +112,9 @@ func Create(dir, pass string) ([]byte, error) {
 }
 
 func Unlock(dir, pass string) ([]byte, error) {
+	if Remote(dir) {
+		return unlockRemote(dir, pass)
+	}
 	b, err := os.ReadFile(filepath.Join(Folder(dir), configName))
 	if errors.Is(err, os.ErrNotExist) {
 		return nil, ErrNotSetUp
@@ -195,6 +204,9 @@ func writeFile(path string, b []byte) error {
 }
 
 func Write(dir string, key []byte, p Payload) error {
+	if Remote(dir) {
+		return writeRemote(dir, key, p)
+	}
 	b, err := Seal(key, p)
 	if err != nil {
 		return err
@@ -215,6 +227,9 @@ type Reader struct {
 func (r *Reader) Read(dir string, key []byte, self string) ([]Payload, error) {
 	if r.cache == nil {
 		r.cache = map[string]cached{}
+	}
+	if Remote(dir) {
+		return r.readRemote(dir, key, self)
 	}
 	folder := Folder(dir)
 	entries, err := os.ReadDir(folder)

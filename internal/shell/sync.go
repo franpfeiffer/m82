@@ -59,15 +59,21 @@ type syncSpace struct {
 	N string `json:"n"`
 }
 
+type syncFolder struct {
+	N string `json:"n"`
+	S string `json:"s"`
+}
+
 type syncSettings struct {
 	Engine  search.Engine `json:"e"`
 	AdOff   bool          `json:"a,omitempty"`
 	AdAllow []string      `json:"w,omitempty"`
+	Accent  string        `json:"c,omitempty"`
 }
 
 func (s *Shell) syncCommands() []command {
 	if s.settings.SyncDir == "" {
-		return []command{{"Set Up Sync…", "sync:setup"}}
+		return []command{{"Set Up Sync with a Server…", "sync:server"}, {"Set Up Sync with a Folder…", "sync:setup"}}
 	}
 	if s.sync == nil {
 		return []command{{"Unlock Sync…", "sync:unlock"}, {"Turn Off Sync", "sync:off"}}
@@ -77,9 +83,13 @@ func (s *Shell) syncCommands() []command {
 
 func (s *Shell) syncCommand(arg string) {
 	switch arg {
-	case "setup":
+	case "setup", "server":
 		if s.settings.SyncDir != "" {
 			s.notify("Sync is on, using "+s.settings.SyncDir+".", "Turn Off", s.stopSync, 15*time.Second)
+			return
+		}
+		if arg == "server" {
+			s.setupServer()
 			return
 		}
 		s.setupSync()
@@ -133,6 +143,49 @@ func (s *Shell) setupSync() {
 	})
 }
 
+func (s *Shell) setupServer() {
+	askText("Sync server", "Paste the address of your m82 sync server.", func(addr string) {
+		later(func() {
+			server, err := syncer.Server(addr)
+			if err != nil {
+				s.notify("Couldn't use that address: "+err.Error()+".", "Try Again", s.setupServer, 0)
+				return
+			}
+			askSecret("Sync passphrase", "Enter the passphrase you use on your other computers, or choose a new one of at least 8 characters.", func(pass string) {
+				later(func() { s.joinServer(server, pass) })
+			})
+		})
+	})
+}
+
+func (s *Shell) joinServer(server, pass string) {
+	progress := s.notify("Connecting to the sync server…", "", nil, 0)
+	go func() {
+		key, err := syncer.Unlock(server, pass)
+		later(func() {
+			s.dismiss(progress)
+			switch {
+			case errors.Is(err, syncer.ErrWrongPassphrase) && len(pass) < 8:
+				s.notify("Nothing is synced with that passphrase yet. A new one needs at least 8 characters.", "Try Again", s.setupServer, 0)
+			case errors.Is(err, syncer.ErrWrongPassphrase):
+				askSecret("Confirm the passphrase", "Nothing is synced with this passphrase yet. Type it again to start syncing with it.", func(again string) {
+					later(func() {
+						if again != pass {
+							s.notify("The passphrases didn't match.", "Try Again", s.setupServer, 0)
+							return
+						}
+						s.enableSync(server, key)
+					})
+				})
+			case err != nil:
+				s.notify("Couldn't reach the sync server: "+err.Error(), "Try Again", s.setupServer, 15*time.Second)
+			default:
+				s.enableSync(server, key)
+			}
+		})
+	}()
+}
+
 func (s *Shell) unlockSync() {
 	if s.settings.SyncDir == "" {
 		s.setupSync()
@@ -154,31 +207,35 @@ func (s *Shell) deriveSync(dir, pass string, derive func(string, string) ([]byte
 		later(func() {
 			s.dismiss(progress)
 			if errors.Is(err, syncer.ErrWrongPassphrase) {
-				s.notify("That isn't the sync passphrase for this folder.", "Try Again", func() { s.askSyncPassphrase(dir, "Enter the sync passphrase you chose on your other computer.") }, 0)
+				s.notify("That isn't your sync passphrase.", "Try Again", func() { s.askSyncPassphrase(dir, "Enter the sync passphrase you chose on your other computer.") }, 0)
 				return
 			}
 			if err != nil {
 				s.notify("Couldn't set up sync: "+err.Error(), "", nil, 15*time.Second)
 				return
 			}
-			if err := s.vault.SetSecret(syncSecret, key); err != nil {
-				s.notify("Couldn't store the sync key: "+err.Error(), "", nil, 15*time.Second)
-				return
-			}
-			if s.settings.SyncDir != dir {
-				_ = os.Remove(filepath.Join(s.store.Dir, syncStateFile))
-			}
-			s.settings.SyncDir = dir
-			if s.settings.SyncDevice == "" {
-				b := make([]byte, 8)
-				_, _ = rand.Read(b)
-				s.settings.SyncDevice = hex.EncodeToString(b)
-			}
-			_ = s.store.SaveSettings(s.settings)
-			s.beginSync(dir, key)
-			s.notify("Sync is on. Your bookmarks, history, passwords, spaces, pinned tabs and settings sync through "+dir+".", "", nil, 15*time.Second)
+			s.enableSync(dir, key)
 		})
 	}()
+}
+
+func (s *Shell) enableSync(dir string, key []byte) {
+	if err := s.vault.SetSecret(syncSecret, key); err != nil {
+		s.notify("Couldn't store the sync key: "+err.Error(), "", nil, 15*time.Second)
+		return
+	}
+	if s.settings.SyncDir != dir {
+		_ = os.Remove(filepath.Join(s.store.Dir, syncStateFile))
+	}
+	s.settings.SyncDir = dir
+	if s.settings.SyncDevice == "" {
+		b := make([]byte, 8)
+		_, _ = rand.Read(b)
+		s.settings.SyncDevice = hex.EncodeToString(b)
+	}
+	_ = s.store.SaveSettings(s.settings)
+	s.beginSync(dir, key)
+	s.notify("Sync is on. Your bookmarks, history, passwords, spaces, pinned tabs and settings sync through "+dir+".", "", nil, 15*time.Second)
 }
 
 func (s *Shell) beginSync(dir string, key []byte) {
@@ -239,7 +296,7 @@ func (s *Shell) syncRound() {
 func (s *Shell) syncMerge(ss *syncSession, others []syncer.Payload, readErr error) {
 	device := s.settings.SyncDevice
 	now := time.Now().UnixMilli()
-	if len(ss.records) == 0 {
+	if len(ss.records) == 0 && len(others) > 0 {
 		now = 1
 	}
 	local, deletable := s.syncSnapshot(ss)
@@ -267,7 +324,7 @@ func (s *Shell) syncMerge(ss *syncSession, others []syncer.Payload, readErr erro
 				_ = os.WriteFile(state, b, 0o600)
 			}
 			if err != nil {
-				later(func() { s.syncFailed(ss, "Couldn't write to the sync folder: "+err.Error()) })
+				later(func() { s.syncFailed(ss, "Couldn't save sync data: "+err.Error()) })
 			}
 		}()
 	}
@@ -322,16 +379,28 @@ func (s *Shell) syncSnapshot(ss *syncSession) (map[string]json.RawMessage, func(
 		if !t.Pinned || t.Private || !webURL(t.pinKey()) {
 			continue
 		}
-		k := "n:" + t.pinKey()
-		if r, ok := ss.records[k]; ok && !r.D {
-			local[k] = r.V
-		} else {
-			local[k] = marshal(syncBookmark{t.Title})
+		keep(local, ss.records, "n:"+t.pinKey(), t.Title)
+	}
+	for _, f := range s.folders {
+		w := s.spaceIndex(f.Space)
+		if w < 0 || s.spaces[w].Private {
+			continue
+		}
+		local["f:"+f.SyncID] = marshal(syncFolder{f.Name, s.spaces[w].SyncID})
+		for _, t := range s.tabs {
+			if t.Folder == f.ID && webURL(t.URL) {
+				keep(local, ss.records, "t:"+f.SyncID+"\n"+t.URL, t.Title)
+			}
+		}
+	}
+	for origin, site := range s.perms.All() {
+		if len(site) > 0 {
+			local["x:"+origin] = marshal(site)
 		}
 	}
 	allow := slices.Clone(s.settings.AdAllow)
 	slices.Sort(allow)
-	local["settings"] = marshal(syncSettings{s.settings.Engine, s.settings.AdBlockOff, allow})
+	local["settings"] = marshal(syncSettings{s.settings.Engine, s.settings.AdBlockOff, allow, s.settings.Accent})
 	deletable := func(k string) bool {
 		switch {
 		case strings.HasPrefix(k, "h:"):
@@ -342,6 +411,14 @@ func (s *Shell) syncSnapshot(ss *syncSession) (map[string]json.RawMessage, func(
 		return true
 	}
 	return local, deletable
+}
+
+func keep(local map[string]json.RawMessage, records syncer.Records, k, title string) {
+	if r, ok := records[k]; ok && !r.D {
+		local[k] = r.V
+	} else {
+		local[k] = marshal(syncBookmark{title})
+	}
 }
 
 func (s *Shell) ensureSyncIDs() {
@@ -359,6 +436,18 @@ func (s *Shell) ensureSyncIDs() {
 		}
 		taken[id] = true
 		s.spaces[i].SyncID = id
+	}
+	for i, f := range s.folders {
+		w := s.spaceIndex(f.Space)
+		if f.SyncID != "" || w < 0 || s.spaces[w].Private {
+			continue
+		}
+		id := "name:" + s.spaces[w].SyncID + "/" + strings.ToLower(strings.TrimSpace(f.Name))
+		if taken[id] {
+			id += "#" + strconv.Itoa(f.ID)
+		}
+		taken[id] = true
+		s.folders[i].SyncID = id
 	}
 }
 
@@ -406,13 +495,27 @@ func (s *Shell) syncApply(ss *syncSession) {
 	if s.syncPins(r) {
 		changed = true
 	}
+	if s.syncFolders(r) {
+		changed = true
+	}
+	sites := map[string]map[string]bool{}
+	for origin, v := range r.Live("x:") {
+		var site map[string]bool
+		if json.Unmarshal(v, &site) == nil && len(site) > 0 {
+			sites[origin] = site
+		}
+	}
+	s.perms.Replace(sites)
 	if rec, ok := r["settings"]; ok && !rec.D {
 		var x syncSettings
 		if json.Unmarshal(rec.V, &x) == nil {
 			allow := slices.Clone(s.settings.AdAllow)
 			slices.Sort(allow)
-			if x.Engine != "" && (x.Engine != s.settings.Engine || x.AdOff != s.settings.AdBlockOff || !slices.Equal(x.AdAllow, allow)) {
-				s.settings.Engine, s.settings.AdBlockOff, s.settings.AdAllow = x.Engine, x.AdOff, x.AdAllow
+			if x.Accent != "" && !hexColor.MatchString(x.Accent) {
+				x.Accent = s.settings.Accent
+			}
+			if x.Engine != "" && (x.Engine != s.settings.Engine || x.AdOff != s.settings.AdBlockOff || !slices.Equal(x.AdAllow, allow) || x.Accent != s.settings.Accent) {
+				s.settings.Engine, s.settings.AdBlockOff, s.settings.AdAllow, s.settings.Accent = x.Engine, x.AdOff, x.AdAllow, x.Accent
 				s.blocker.off.Store(x.AdOff)
 				s.syncAllowed()
 				_ = s.store.SaveSettings(s.settings)
@@ -503,6 +606,111 @@ func (s *Shell) syncPins(r syncer.Records) bool {
 		changed = true
 	}
 	return changed
+}
+
+func (s *Shell) syncFolders(r syncer.Records) bool {
+	changed := false
+	gone := map[string]bool{}
+	for _, k := range r.Deleted("t:") {
+		gone[k] = true
+	}
+	var doomed []*Tab
+	for _, t := range s.tabs {
+		if i := s.folderIndex(t.Folder); i >= 0 && t != s.active && s.folders[i].SyncID != "" && gone[s.folders[i].SyncID+"\n"+t.URL] {
+			doomed = append(doomed, t)
+		}
+	}
+	for _, t := range doomed {
+		s.close(t)
+		changed = true
+	}
+
+	want := map[string][]syncer.Tab{}
+	for k, v := range r.Live("t:") {
+		id, u, _ := strings.Cut(k, "\n")
+		var x syncBookmark
+		if webURL(u) && json.Unmarshal(v, &x) == nil {
+			want[id] = append(want[id], syncer.Tab{URL: u, Title: x.T})
+		}
+	}
+	live := r.Live("f:")
+	ids := make([]string, 0, len(live))
+	for id := range live {
+		ids = append(ids, id)
+	}
+	slices.Sort(ids)
+	for _, id := range ids {
+		var x syncFolder
+		if json.Unmarshal(live[id], &x) != nil || x.N == "" {
+			continue
+		}
+		space := s.lastNormal
+		if w := slices.IndexFunc(s.spaces, func(w store.Workspace) bool { return w.SyncID == x.S && !w.Private }); w >= 0 {
+			space = s.spaces[w].ID
+		}
+		i := slices.IndexFunc(s.folders, func(f store.Folder) bool { return f.SyncID == id })
+		if i < 0 {
+			if len(want[id]) == 0 {
+				continue
+			}
+			fid := 0
+			for _, f := range s.folders {
+				fid = max(fid, f.ID)
+			}
+			s.folders = append(s.folders, store.Folder{ID: fid + 1, Name: x.N, Space: space, SyncID: id, Collapsed: true})
+			i = len(s.folders) - 1
+			changed = true
+		}
+		f := &s.folders[i]
+		if f.Name != x.N || f.Space != space {
+			f.Name, f.Space = x.N, space
+			for _, t := range s.tabs {
+				if t.Folder == f.ID {
+					t.Space = space
+				}
+			}
+			changed = true
+		}
+		if s.fillFolder(*f, want[id]) {
+			changed = true
+		}
+	}
+	for _, id := range r.Deleted("f:") {
+		if i := slices.IndexFunc(s.folders, func(f store.Folder) bool { return f.SyncID == id }); i >= 0 {
+			for _, t := range s.tabs {
+				if t.Folder == s.folders[i].ID {
+					t.Folder = 0
+				}
+			}
+			s.folders = slices.Delete(s.folders, i, i+1)
+			changed = true
+		}
+	}
+	return changed
+}
+
+func (s *Shell) fillFolder(f store.Folder, want []syncer.Tab) bool {
+	have := map[string]bool{}
+	at := len(s.tabs)
+	for i, t := range s.tabs {
+		if t.Folder == f.ID {
+			have[t.URL] = true
+			at = i + 1
+		}
+	}
+	slices.SortFunc(want, func(a, b syncer.Tab) int { return strings.Compare(a.URL, b.URL) })
+	added := false
+	for _, u := range want {
+		if have[u.URL] {
+			continue
+		}
+		t := s.newTab(u.URL, u.Title, false)
+		t.Private, t.Space, t.Folder = false, f.Space, f.ID
+		s.tabs = slices.Insert(s.tabs, at, t)
+		at++
+		added = true
+	}
+	return added
 }
 
 func (s *Shell) syncTabs() []syncer.Tab {

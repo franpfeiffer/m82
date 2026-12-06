@@ -119,7 +119,8 @@ func (s *Shell) menuGroups() []menuGroup {
 			sep,
 			{"Block Ads", "adblock", "", 0},
 			sep,
-			{"Set Up Sync…", "sync:setup", "", 0},
+			{"Set Up Sync with a Server…", "sync:server", "", 0},
+			{"Set Up Sync with a Folder…", "sync:setup", "", 0},
 			{"Sync Now", "sync:now", "", 0},
 		}},
 		{"Window", []menuEntry{

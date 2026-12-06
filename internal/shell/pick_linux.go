@@ -46,3 +46,7 @@ func pickFolder(title string, done func(string)) {
 func askSecret(title, message string, done func(string)) {
 	dialog([]string{"--password", "--title=" + title + ": " + message}, []string{"--password", message, "--title", title}, done)
 }
+
+func askText(title, message string, done func(string)) {
+	dialog([]string{"--entry", "--title=" + title, "--text=" + message}, []string{"--inputbox", message, "--title", title}, done)
+}

@@ -80,13 +80,23 @@ Everything is under `~/Library/Containers/com.apple.Safari/Data/Library/`, and r
 - **Records:** a map of key → `{V, M (ms), By, D}`.
   - Last writer wins; equal timestamps break on `By`.
   - Tombstones are pruned after 90 days.
-  - A device's first sync uses M = 1, so data already in the folder wins.
+  - A joining device's first sync uses M = 1, so data already synced wins. The first device uses real time.
 - **Key prefixes:**
   - `b:` bookmark
   - `h:` history: the 5000 newest; deleted only by an explicit clear (`TakeCleared`)
   - `p:` password (`origin\nuser`)
   - `s:` space (`SyncID`)
   - `n:` pinned URL
+  - `f:` folder (`Folder.SyncID`), value `{n, s: space SyncID}`
+  - `t:` folder tab (`folderSyncID\nurl`). Closing it elsewhere closes it here, except the active tab.
+  - `x:` site permissions (origin → kind → allow)
   - `settings`
 - Open tabs from other devices show in the palette as "On <device>".
 - iCloud placeholder files are fetched with `brctl download`.
+- **Server backend** (`syncer/remote.go`, `sync-server/worker.js`): used when `SyncDir` is an `https://` URL. `http://` is allowed only for loopback.
+  - The key is PBKDF2 with salt `"m82 sync v1|" + host`. The space is `sha256(key‖"space")` and the bearer token is `sha256(key‖"auth")`, both hex.
+  - Payloads are gzipped JSON, then AES-GCM. A sealed payload is at most 1.9 MB because D1 limits rows to 2 MB.
+  - `GET /v1/{space}` returns `[{d, u}]`, `GET /v1/{space}/{device}` returns the blob, and `PUT /v1/{space}/{device}` stores it.
+  - The Worker stores `sha256(token)` on a space's first PUT and returns 403 when the token doesn't match. `u` always increases, so the Reader caches by it.
+  - An empty space means the passphrase is new or wrong. `Unlock` returns `ErrWrongPassphrase` and setup asks to confirm.
+  - Run the real Worker locally with a `node:sqlite` stand-in for D1, then `M82_SYNC_TEST_URL=http://127.0.0.1:8787 go test -tags CEF150 -run Remote ./internal/syncer`.

@@ -83,10 +83,12 @@ Right-click a tab for pin, mute, duplicate, split, folders, and move to another 
   - Passwords from any browser's CSV export.
   - Importing needs `sqlite3`, and Safari needs Full Disk Access.
 - **Clear browsing data**: last hour, last day, or everything, from the command bar.
-- **Sync**: Tools → Set Up Sync… and choose a folder in iCloud Drive, Dropbox, Google Drive, or Syncthing, then set a passphrase. On your other computers, choose the same folder and enter the same passphrase.
-  - Synced: bookmarks, history, passwords, spaces, pinned tabs, and settings. Tabs open on your other computers show up in the command bar.
-  - Each computer writes only its own file, encrypted with your passphrase (AES-256-GCM), so the cloud provider can't read it and two computers never edit the same file.
-  - Cookies don't sync, so you sign in to sites once on each computer.
+- **Sync**, end-to-end encrypted with your passphrase (AES-256-GCM). Choose either:
+  - **Your own server**: Tools → Set Up Sync with a Server…, hosted by you on Cloudflare Workers. See [sync-server](sync-server/README.md).
+  - **A cloud folder**: Tools → Set Up Sync with a Folder…, then choose a folder in iCloud Drive, Dropbox, Google Drive, or Syncthing.
+  - On your other computers, use the same server or folder and the same passphrase.
+  - Synced: bookmarks, history, passwords, spaces, pinned tabs, folders and their tabs, site permissions, search engine, ad-block settings, and accent color. Tabs open on your other computers show up in the command bar.
+  - Not synced: cookies (sign in to sites once on each computer) and extensions.
 - **Updates**: m82 checks GitHub for a newer release and shows the upgrade command in the sidebar.
 - **Split view**: two tabs side by side. Clicking into a pane makes it the active tab.
 - **Downloads**: progress shows in the sidebar. Click a finished file to open it.

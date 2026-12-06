@@ -35,6 +35,7 @@ type Folder struct {
 	Name      string `json:"name"`
 	Space     int    `json:"space"`
 	Collapsed bool   `json:"collapsed,omitempty"`
+	SyncID    string `json:"syncId,omitempty"`
 }
 
 type Workspace struct {

@@ -253,13 +253,13 @@ static char *m82_pick_folder(const char *title) {
 	return strdup(p.URL.path.UTF8String);
 }
 
-static char *m82_ask_secret(const char *title, const char *message) {
+static char *m82_ask(const char *title, const char *message, int secure) {
 	NSAlert *a = [[NSAlert alloc] init];
 	a.messageText = [NSString stringWithUTF8String:title];
 	a.informativeText = [NSString stringWithUTF8String:message];
 	[a addButtonWithTitle:@"OK"];
 	[a addButtonWithTitle:@"Cancel"];
-	NSSecureTextField *f = [[NSSecureTextField alloc] initWithFrame:NSMakeRect(0, 0, 260, 24)];
+	NSTextField *f = secure ? [[NSSecureTextField alloc] initWithFrame:NSMakeRect(0, 0, 300, 24)] : [[NSTextField alloc] initWithFrame:NSMakeRect(0, 0, 300, 24)];
 	a.accessoryView = f;
 	a.window.initialFirstResponder = f;
 	[NSApp activateIgnoringOtherApps:YES];
@@ -317,10 +317,22 @@ func pickFolder(title string, done func(string)) {
 }
 
 func askSecret(title, message string, done func(string)) {
+	ask(title, message, true, done)
+}
+
+func askText(title, message string, done func(string)) {
+	ask(title, message, false, done)
+}
+
+func ask(title, message string, secure bool, done func(string)) {
 	ct, cm := C.CString(title), C.CString(message)
 	defer C.free(unsafe.Pointer(ct))
 	defer C.free(unsafe.Pointer(cm))
-	cs := C.m82_ask_secret(ct, cm)
+	sec := C.int(0)
+	if secure {
+		sec = 1
+	}
+	cs := C.m82_ask(ct, cm, sec)
 	if cs == nil {
 		return
 	}

@@ -1,6 +1,7 @@
 package store
 
 import (
+	"maps"
 	"sort"
 	"sync"
 )
@@ -81,4 +82,25 @@ func (p *Permissions) Reset(origin string) error {
 	}
 	delete(p.sites, origin)
 	return p.store.write("permissions.json", p.sites)
+}
+
+func (p *Permissions) All() map[string]map[string]bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	out := make(map[string]map[string]bool, len(p.sites))
+	for origin, site := range p.sites {
+		out[origin] = maps.Clone(site)
+	}
+	return out
+}
+
+func (p *Permissions) Replace(sites map[string]map[string]bool) bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if maps.EqualFunc(p.sites, sites, maps.Equal) {
+		return false
+	}
+	p.sites = sites
+	_ = p.store.write("permissions.json", p.sites)
+	return true
 }
