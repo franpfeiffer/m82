@@ -426,7 +426,7 @@ func (s *Shell) wake(t *Tab, visible bool) {
 }
 
 func (s *Shell) drop(t *Tab) {
-	c := t.chromium
+	c, v := t.chromium, t.view
 	if c == nil {
 		return
 	}
@@ -448,6 +448,21 @@ func (s *Shell) drop(t *Tab) {
 	if t.Chrome {
 		c.LoadURLWithStrFrame("about:blank", c.Browser().GetMainFrame())
 		return
+	}
+	if v != nil {
+		s.content.RemoveChildView(v.BrowserView())
+		ov := s.win.AddOverlayView(v.BrowserView(), cefTypes.CEF_DOCKING_MODE_CUSTOM, false)
+		ov.SetVisible(false)
+		c.SetOnClose(func(sender lcl.IObject, browser cef.ICefBrowser, action *cefTypes.TCefCloseBrowserAction) {
+			*action = cefTypes.CbaClose
+		})
+		c.SetOnBeforeClose(func(sender lcl.IObject, browser cef.ICefBrowser) {
+			later(func() {
+				if ov.IsValid() {
+					ov.DestroyOverlay()
+				}
+			})
+		})
 	}
 	c.CloseBrowser(true)
 }
