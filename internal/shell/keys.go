@@ -114,6 +114,9 @@ func edit(browser cef.ICefBrowser, key int32, shift bool) bool {
 	}
 	switch key {
 	case 'C':
+		if shift {
+			return false
+		}
 		frame.Copy()
 	case 'X':
 		frame.Cut()
@@ -190,6 +193,10 @@ func (s *Shell) shortcut(key int32, m keyMods) func() {
 		return func() { s.openPalette("new") }
 	case 'L':
 		return s.editURL
+	case 'P':
+		if !m.shift {
+			return s.print
+		}
 	case 'F':
 		return s.focusFind
 	case 'G':
@@ -240,7 +247,11 @@ func (s *Shell) shortcut(key int32, m keyMods) func() {
 			return func() { s.open("chrome://downloads", true) }
 		}
 	case vkComma:
-		return func() { s.open("chrome://settings", true) }
+		return s.toggleSettings
+	case 'C':
+		if m.shift {
+			return s.copyURL
+		}
 	case vkOpen:
 		if mac {
 			return s.back

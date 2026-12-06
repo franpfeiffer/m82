@@ -20,7 +20,7 @@ function omnibox(q, list, opts) {
     function rows() {
         const text = q.value.trim();
         const out = [];
-        if (text) out.push({ kind: looksLikeURL(text) ? "url" : "search", title: text, primary: true });
+        if (text && !(base[0] && base[0].label === "Shortcut")) out.push({ kind: looksLikeURL(text) ? "url" : "search", title: text, primary: true });
         const seen = new Set(base.map((i) => i.title.toLowerCase()));
         return out.concat(base, suggestions.filter((s) => s.title.toLowerCase() !== text.toLowerCase() && !seen.has(s.title.toLowerCase())));
     }

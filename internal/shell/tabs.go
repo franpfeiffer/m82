@@ -615,7 +615,7 @@ func (s *Shell) sweep() {
 	limit := time.Duration(s.settings.UnloadMinutes) * time.Minute
 	dirty := false
 	for _, t := range s.tabs {
-		if t != s.active && !slices.Contains(s.shown, t) && t.chromium != nil && time.Since(t.seen) > limit {
+		if t != s.active && !t.Audible && !slices.Contains(s.shown, t) && t.chromium != nil && time.Since(t.seen) > limit {
 			s.drop(t)
 			dirty = true
 		}

@@ -58,6 +58,9 @@ type Shell struct {
 
 	glance      *glance
 	glanceUI    *uiView
+	settingsUI  *uiView
+	settingsOV  cef.ICefOverlayController
+	settingsOn  bool
 	glanceBarOV cef.ICefOverlayController
 
 	width, height int32
@@ -105,6 +108,7 @@ type Shell struct {
 
 func New(st *store.Store, ui fs.FS, quit func(), version string) *Shell {
 	s := &Shell{version: version, store: st, settings: st.LoadSettings(), history: st.History(), perms: st.Permissions(), marks: st.Bookmarks(), vault: vault.Open(st.Dir, vault.SystemKey(st.Dir, st.MockKeychain)), ui: ui, quit: quit, paletteH: 64, cancels: map[uint32]bool{}, lastActive: map[int]*Tab{}}
+	downloadFolder.Store(&s.settings.DownloadDir)
 	s.captureJS, _ = readFile(ui, "ui/passwords.js")
 	s.fillJS, _ = readFile(ui, "ui/fill.js")
 	s.glanceJS, _ = readFile(ui, "ui/glance.js")
@@ -155,10 +159,6 @@ func (s *Shell) build() {
 	s.palette = s.newUIView(s.page("palette"), s.onPalette)
 	s.paletteOV = s.win.AddOverlayView(s.palette.view.BrowserView(), cefTypes.CEF_DOCKING_MODE_CUSTOM, true)
 	show(s.paletteOV, false)
-
-	s.glanceUI = s.newUIView(s.page("glancebar"), s.onGlance)
-	s.glanceBarOV = s.win.AddOverlayView(s.glanceUI.view.BrowserView(), cefTypes.CEF_DOCKING_MODE_CUSTOM, true)
-	show(s.glanceBarOV, false)
 
 	s.measure(s.win.BoundsInScreen())
 	s.built = true
@@ -255,6 +255,7 @@ func (s *Shell) place() {
 	show(s.paletteOV, s.paletteOpen)
 	s.placeExtension()
 	s.placeGlance()
+	s.placeSettings()
 }
 
 func (s *Shell) measure(b cef.TCefRect) {

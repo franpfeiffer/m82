@@ -41,6 +41,9 @@ func (s *Shell) menuGroups() []menuGroup {
 		{"Close Tab", "close", "w", modCmd},
 		{"Close Window", "closewindow", "w", modCmd | modShift},
 		sep,
+		{"Save Page as PDF", "pdf", "", 0},
+		{"Print…", "print", "p", modCmd},
+		sep,
 	}
 	var spaces []menuEntry
 	for i := range 9 {
@@ -72,6 +75,7 @@ func (s *Shell) menuGroups() []menuGroup {
 			sep,
 			{"Cut", ":cut:", "x", modCmd},
 			{"Copy", ":copy:", "c", modCmd},
+			{"Copy URL", "copyurl", "c", modCmd | modShift},
 			{"Paste", ":paste:", "v", modCmd},
 			{"Select All", ":selectAll:", "a", modCmd},
 			sep,
@@ -177,7 +181,9 @@ func (s *Shell) onMenu(action string) {
 	case "closewindow":
 		s.win.Close()
 	case "settings":
-		s.open("chrome://settings", true)
+		s.toggleSettings()
+	case "copyurl":
+		s.copyURL()
 	case "quit":
 		s.win.Close()
 	case "find":

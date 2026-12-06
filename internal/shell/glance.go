@@ -47,6 +47,10 @@ func (s *Shell) openGlance(from *Tab, url string) {
 		})
 	})
 	g.ov = s.win.AddOverlayView(g.v.BrowserView(), cefTypes.CEF_DOCKING_MODE_CUSTOM, true)
+	if s.glanceUI == nil {
+		s.glanceUI = s.newUIView(s.page("glancebar"), s.onGlance)
+		s.glanceBarOV = s.win.AddOverlayView(s.glanceUI.view.BrowserView(), cefTypes.CEF_DOCKING_MODE_CUSTOM, true)
+	}
 	s.glance = g
 	s.dim(true)
 	s.glanceBar()
@@ -123,6 +127,8 @@ func (s *Shell) glanceBar() {
 
 func (s *Shell) onGlance(m message) {
 	switch m.Op {
+	case "ready":
+		s.glanceBar()
 	case "expand":
 		s.expandGlance()
 	case "close":

@@ -151,6 +151,10 @@ func (s *Shell) query(to *uiView, seq int, text string) {
 	if q == "" {
 		items = s.bookmarkItems("", 8)
 	} else {
+		if name, u, ok := search.Shortcut(text); ok {
+			t := strings.TrimSpace(text)
+			items = append(items, item{Kind: "url", Title: "Search " + name + " for “" + strings.TrimSpace(t[strings.IndexAny(t, " \t"):]) + "”", URL: u, Label: "Shortcut"})
+		}
 		for _, t := range s.tabs {
 			if len(items) >= 4 {
 				break

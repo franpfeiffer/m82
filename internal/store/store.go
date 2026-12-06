@@ -19,6 +19,7 @@ type Settings struct {
 	SyncDir          string        `json:"syncDir,omitempty"`
 	SyncDevice       string        `json:"syncDevice,omitempty"`
 	Accent           string        `json:"accent,omitempty"`
+	DownloadDir      string        `json:"downloadDir,omitempty"`
 }
 
 type SavedTab struct {

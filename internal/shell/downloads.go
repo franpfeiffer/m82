@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/energye/cef/cef"
@@ -166,7 +167,14 @@ func (s *Shell) onDownload(op string, id uint32) {
 	}
 }
 
+var downloadFolder atomic.Pointer[string]
+
 func downloadDir() string {
+	if p := downloadFolder.Load(); p != nil && *p != "" {
+		if info, err := os.Stat(*p); err == nil && info.IsDir() {
+			return *p
+		}
+	}
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return os.TempDir()

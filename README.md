@@ -89,6 +89,10 @@ Right-click a tab for pin, mute, duplicate, split, folders, and move to another 
   - On your other computers, use the same server or folder and the same passphrase.
   - Synced: bookmarks, history, passwords, spaces, pinned tabs, folders and their tabs, site permissions, search engine, ad-block settings, and accent color. Tabs open on your other computers show up in the command bar.
   - Not synced: cookies (sign in to sites once on each computer) and extensions.
+- **Settings**: ⌘, (Ctrl+, on Windows and Linux) opens m82's settings: search engine, tab unloading, accent color, ad blocking, clearing data, download folder, sync and imports.
+- **Search shortcuts**: type a keyword and a query in the address bar: `yt` YouTube, `gh` GitHub, `w` Wikipedia, `rd` Reddit, `maps` Google Maps, `amz` Amazon, `npm`, `pkg` (pkg.go.dev), `g` Google, `ddg` DuckDuckGo.
+- **Copy URL**: ⌘⇧C (Ctrl+Shift+C) copies the current page's address.
+- **Print and PDF**: ⌘P prints. "Save Page as PDF" in the command bar or File menu saves to your download folder.
 - **Updates**: m82 checks GitHub for a newer release and shows the upgrade command in the sidebar.
 - **Split view**: two tabs side by side. Clicking into a pane makes it the active tab.
 - **Downloads**: progress shows in the sidebar. Click a finished file to open it.

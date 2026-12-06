@@ -29,7 +29,7 @@ func (s *Shell) commands() []command {
 	if ok, current := defaultBrowser(); ok && !current {
 		out = append(out, command{"Set m82 as Default Browser", "default"})
 	}
-	out = append(out, command{"New Private Tab", "private"})
+	out = append(out, command{"Settings", "settings"}, command{"Copy URL", "copyurl"}, command{"New Private Tab", "private"})
 	if len(s.privateTabs()) > 0 {
 		out = append(out, command{"Close All Private Tabs", "private:close"})
 	}
@@ -39,6 +39,7 @@ func (s *Shell) commands() []command {
 		command{"Clear All Browsing Data", "clear:all"},
 	)
 	out = append(out, command{"Change Accent Color", "accent"})
+	out = append(out, command{"Print…", "print"}, command{"Save Page as PDF", "pdf"})
 	out = append(out, s.adCommands()...)
 	out = append(out, s.syncCommands()...)
 	return append(out, s.importCommands()...)
@@ -75,6 +76,16 @@ func (s *Shell) command(action string) {
 		}
 	case "default":
 		makeDefaultBrowser()
+	case "print":
+		s.print()
+	case "pdf":
+		s.savePDF()
+	case "settings":
+		s.openSettings()
+	case "chromium":
+		s.open("chrome://settings", true)
+	case "copyurl":
+		s.copyURL()
 	case "accent":
 		s.side.emit("accentPicker", nil)
 		if s.settings.SidebarCollapsed {

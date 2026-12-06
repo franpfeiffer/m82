@@ -8,6 +8,8 @@ def target(port, which):
             return u.startswith("data:") and 'id="tabs"' in d
         if which == "palette":
             return u.startswith("data:") and 'id="q"' in d
+        if which == "settings":
+            return u.startswith("data:") and '<title>m82 Settings</title>' in d
         return not u.startswith(("data:", "devtools")) and which in u
     pages = json.load(urllib.request.urlopen(f"http://127.0.0.1:{port}/json"))
     return next(t for t in pages if t["type"] == "page" and match(t["url"]))

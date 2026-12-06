@@ -39,10 +39,43 @@ func (e Engine) Home() string {
 	return "https://www.google.com/"
 }
 
+var shortcuts = map[string]struct{ name, url string }{
+	"g":    {"Google", "https://www.google.com/search?q="},
+	"ddg":  {"DuckDuckGo", "https://duckduckgo.com/?q="},
+	"yt":   {"YouTube", "https://www.youtube.com/results?search_query="},
+	"gh":   {"GitHub", "https://github.com/search?q="},
+	"w":    {"Wikipedia", "https://en.wikipedia.org/w/index.php?search="},
+	"rd":   {"Reddit", "https://www.reddit.com/search/?q="},
+	"maps": {"Google Maps", "https://www.google.com/maps/search/"},
+	"npm":  {"npm", "https://www.npmjs.com/search?q="},
+	"pkg":  {"Go Packages", "https://pkg.go.dev/search?q="},
+	"amz":  {"Amazon", "https://www.amazon.com/s?k="},
+}
+
+func Shortcut(input string) (string, string, bool) {
+	s := strings.TrimSpace(input)
+	i := strings.IndexAny(s, " \t")
+	if i < 0 {
+		return "", "", false
+	}
+	sc, ok := shortcuts[strings.ToLower(s[:i])]
+	q := strings.TrimSpace(s[i+1:])
+	if !ok || q == "" {
+		return "", "", false
+	}
+	if sc.name == "Google Maps" {
+		return sc.name, sc.url + url.PathEscape(q), true
+	}
+	return sc.name, sc.url + url.QueryEscape(q), true
+}
+
 func Resolve(input string, e Engine) string {
 	s := strings.TrimSpace(input)
 	if s == "" {
 		return e.Home()
+	}
+	if _, u, ok := Shortcut(s); ok {
+		return u
 	}
 	if strings.ContainsAny(s, " \t\n") {
 		return e.Query(s)
