@@ -239,9 +239,9 @@ func (s *Shell) place() {
 	w := s.settings.SidebarWidth
 	x := s.width - w
 	if !mac && !s.sideShown() {
-		x = s.width
+		x, w = s.width, 0
 		if linux {
-			x -= edge
+			x, w = s.width-edge, s.settings.SidebarWidth
 		}
 	}
 	s.sideOV.SetBounds(cef.TCefRect{X: x, Y: 0, Width: w, Height: s.height})
