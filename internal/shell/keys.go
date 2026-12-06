@@ -38,6 +38,7 @@ const (
 const (
 	mac     = runtime.GOOS == "darwin"
 	windows = runtime.GOOS == "windows"
+	linux   = runtime.GOOS == "linux"
 )
 
 type keyMods struct {
@@ -185,7 +186,7 @@ func (s *Shell) shortcut(key int32, m keyMods) func() {
 		}
 		return func() { s.openPalette("new") }
 	case 'L':
-		return func() { s.openPalette("url") }
+		return s.editURL
 	case 'F':
 		return s.focusFind
 	case 'G':
@@ -390,11 +391,16 @@ func (s *Shell) reopen() {
 }
 
 func (s *Shell) focusFind() {
+	s.closePalette(false)
 	s.finding = true
 	if s.settings.SidebarCollapsed {
 		s.peek(true)
 	}
 	s.side.emit("find", nil)
+	s.focusSide()
+}
+
+func (s *Shell) focusSide() {
 	later(func() {
 		if !s.mayFocus() {
 			return

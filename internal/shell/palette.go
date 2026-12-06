@@ -46,6 +46,7 @@ func (s *Shell) openPalette(mode string) {
 	s.closeGlance()
 	s.paletteMode = mode
 	s.paletteOpen = true
+	s.paletteAt = time.Now()
 	s.peeking = false
 	s.place()
 	text := ""
@@ -56,9 +57,12 @@ func (s *Shell) openPalette(mode string) {
 		items = s.bookmarkItems("", 8)
 	}
 	s.palette.emit("open", map[string]any{"mode": mode, "text": text, "items": items})
+	if !mac && s.mayFocus() {
+		s.palette.focus()
+	}
 	later(func() {
 		later(func() {
-			if !s.mayFocus() {
+			if !s.paletteOpen || !s.mayFocus() {
 				return
 			}
 			size := s.paletteOV.GetSize()
@@ -75,7 +79,7 @@ func (s *Shell) closePalette(refocus bool) {
 	s.paletteOpen = false
 	s.place()
 	keyMain()
-	if refocus && s.active == nil {
+	if refocus && !s.keyTarget() {
 		s.open(s.settings.Engine.Home(), true)
 		return
 	}
@@ -84,40 +88,64 @@ func (s *Shell) closePalette(refocus bool) {
 	}
 }
 
+func (s *Shell) dismissPalette() {
+	if s.paletteOpen && time.Since(s.paletteAt) > 300*time.Millisecond {
+		s.closePalette(false)
+	}
+}
+
 func (s *Shell) onPalette(m message) {
 	switch m.Op {
 	case "query":
-		s.query(m.Seq, m.Text)
+		s.query(s.palette, m.Seq, m.Text)
 	case "height":
 		if m.Height > 0 {
 			s.paletteH = min(m.Height, s.height-s.height/6-gap)
 			s.place()
 		}
-	case "go":
+	case "go", "tab":
 		s.closePalette(false)
-		u := search.Resolve(m.Text, s.settings.Engine)
-		if m.URL != "" {
-			u = m.URL
-		}
-		if s.paletteMode == "new" || s.active == nil {
-			s.open(u, true)
-		} else {
-			s.navigate(u)
-		}
-	case "tab":
-		s.closePalette(false)
-		if t := s.find(m.ID); t != nil {
-			s.activate(t)
-		}
+		s.pick(m, s.paletteMode)
 	case "command":
 		s.closePalette(true)
-		s.command(m.Text)
+		s.pick(m, s.paletteMode)
 	case "close":
 		s.closePalette(true)
 	}
 }
 
-func (s *Shell) query(seq int, text string) {
+func (s *Shell) pick(m message, mode string) {
+	switch m.Op {
+	case "go":
+		u := search.Resolve(m.Text, s.settings.Engine)
+		if m.URL != "" {
+			u = m.URL
+		}
+		if mode == "new" || s.active == nil {
+			s.open(u, true)
+		} else {
+			s.navigate(u)
+		}
+	case "tab":
+		if t := s.find(m.ID); t != nil {
+			s.activate(t)
+		}
+	case "command":
+		s.command(m.Text)
+	}
+}
+
+func (s *Shell) editURL() {
+	if !s.sideShown() {
+		s.openPalette("url")
+		return
+	}
+	s.closePalette(false)
+	s.side.emit("urlbar", nil)
+	s.focusSide()
+}
+
+func (s *Shell) query(to *uiView, seq int, text string) {
 	q := strings.ToLower(strings.TrimSpace(text))
 	var items []item
 	if q == "" {
@@ -158,7 +186,7 @@ func (s *Shell) query(seq int, text string) {
 		}
 	}
 	engine := s.settings.Engine
-	s.palette.emit("results", results{Seq: seq, Items: items, More: q != "", Complete: s.history.Complete(text)})
+	to.emit("results", results{Seq: seq, Items: items, More: q != "", Complete: s.history.Complete(text)})
 	if q == "" {
 		return
 	}
@@ -169,7 +197,7 @@ func (s *Shell) query(seq int, text string) {
 			for _, sug := range list {
 				out = append(out, item{Kind: "search", Title: sug, URL: engine.Query(sug)})
 			}
-			s.palette.emit("suggestions", results{Seq: seq, Items: out})
+			to.emit("suggestions", results{Seq: seq, Items: out})
 		})
 	}()
 }
@@ -333,9 +361,31 @@ func (s *Shell) onSidebar(m message) {
 		s.stopFind()
 	case "content":
 		s.focusContent()
+	case "dismiss":
+		s.dismissPalette()
+	case "query":
+		s.query(s.side, m.Seq, m.Text)
+	case "go", "tab", "command":
+		s.editing = false
+		s.pick(m, "url")
+	case "peek":
+		if m.Allow || !s.finding && !s.editing && !s.prompting() {
+			s.peek(m.Allow)
+		}
+	case "urlbar":
+		s.editing = m.Allow
+		if m.Allow && s.finding {
+			s.finding = false
+			if c := s.ready(); c != nil {
+				c.StopFinding(true)
+			}
+		}
+		if !m.Allow && m.Mode == "focus" {
+			s.settle()
+		}
 	}
 	switch m.Op {
-	case "ready", "palette", "find", "findStop", "content", "download", "extension", "accent":
+	case "ready", "palette", "find", "findStop", "content", "download", "extension", "accent", "dismiss", "query", "urlbar", "peek":
 	default:
 		s.settle()
 	}
@@ -347,7 +397,9 @@ func (s *Shell) page(name string) string {
 		return "about:blank"
 	}
 	css, _ := readFile(s.ui, "ui/base.css")
+	omni, _ := readFile(s.ui, "ui/omni.js")
 	js, _ := readFile(s.ui, "ui/"+name+".js")
+	js = omni + js
 	html = strings.Replace(html, "<!--style-->", "<style>"+css+"</style>", 1)
 	html = strings.Replace(html, "<!--script-->", "<script>"+js+"</script>", 1)
 	return "data:text/html;charset=utf-8," + url.PathEscape(html)

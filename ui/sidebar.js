@@ -117,7 +117,7 @@ function folderGroup(f) {
       if (renamingFolder !== f.id) return;
       renamingFolder = 0;
       if (keep) send("renameFolder", { id: f.id, text: input.value });
-      else render();
+      else { render(); send("content"); }
     };
     input.onkeydown = (e) => {
       if (e.key === "Enter") done(true);
@@ -220,6 +220,8 @@ function render() {
   $("#back").disabled = !state.canBack;
   $("#forward").disabled = !state.canForward;
   $("#collapse").setAttribute("aria-pressed", String(state.collapsed));
+  $("#resize").hidden = state.collapsed && !state.peeking;
+  if (state.collapsed && !state.peeking) endEdit(false);
   document.querySelectorAll("#engines button").forEach((b) => {
     b.setAttribute("aria-checked", String(b.dataset.engine === state.engine));
   });
@@ -363,7 +365,7 @@ function renderSpaces() {
         if (renaming !== w.id) return;
         renaming = 0;
         if (keep) send("renameSpace", { id: w.id, text: input.value });
-        else render();
+        else { render(); send("content"); }
       };
       input.onkeydown = (e) => {
         if (e.key === "Enter") done(true);
@@ -455,6 +457,14 @@ function spaceMenu(w, e) {
   showMenu(entries, e);
 }
 
+document.addEventListener("mousedown", () => send("dismiss"), true);
+if (/Linux/.test(navigator.userAgent)) {
+  document.documentElement.addEventListener("mouseenter", () => { if (state.collapsed && !state.peeking) send("peek", { allow: true }); });
+  document.documentElement.addEventListener("mouseleave", (e) => {
+    if (!state.peeking || e.clientX > 0 && e.clientX < innerWidth - 1 && e.clientY > 0 && e.clientY < innerHeight - 1) return;
+    send("peek", { allow: false });
+  });
+}
 document.addEventListener("mousedown", (e) => { if (!menuEl.hidden && !menuEl.contains(e.target)) hideMenu(); }, true);
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") hideMenu(); });
 window.addEventListener("blur", hideMenu);
@@ -494,7 +504,35 @@ $("#findPrev").onclick = () => findStep(false);
 $("#findNext").onclick = () => findStep(true);
 $("#findClose").onclick = closeFind;
 
-$("#address").onclick = () => send("palette", { mode: "url" });
+const omniEl = $("#omni");
+const urlEl = $("#url");
+const omni = omnibox(urlEl, $("#results"), { send, close: () => endEdit(true), chosen: () => endEdit(false) });
+
+function startEdit() {
+  hideMenu();
+  findbar.hidden = true;
+  find.value = "";
+  lastFind = "";
+  count.textContent = "";
+  if (omniEl.hidden) {
+    $("#address").hidden = true;
+    omniEl.hidden = false;
+    send("urlbar", { allow: true });
+  }
+  const t = current();
+  omni.open(t && t.url ? t.url : "", []);
+}
+
+function endEdit(refocus) {
+  if (omniEl.hidden) return;
+  omniEl.hidden = true;
+  $("#address").hidden = false;
+  omni.clear();
+  send("urlbar", { allow: false, mode: refocus ? "focus" : "" });
+}
+
+urlEl.addEventListener("blur", () => endEdit(false));
+$("#address").onclick = startEdit;
 $("#zoom").onclick = (e) => { e.stopPropagation(); send("zoomReset"); };
 $("#star").onclick = (e) => { e.stopPropagation(); send("bookmark"); };
 $("#back").onclick = () => send("back");
@@ -532,6 +570,9 @@ document.querySelectorAll("footer [data-page]").forEach((b) => {
   });
   window.ipc.on("renameFolder", (id) => { renamingFolder = id; render(); });
   window.ipc.on("find", () => openFind());
+  window.ipc.on("urlbar", startEdit);
+  window.ipc.on("results", (r) => omni.results(r));
+  window.ipc.on("suggestions", (r) => omni.suggestions(r));
   window.ipc.on("accentPicker", () => { $("#accentPicker").hidden = false; });
   window.ipc.on("findStep", (forward) => { if (findbar.hidden) openFind(); else findStep(forward); });
   window.ipc.on("findResult", (r) => {

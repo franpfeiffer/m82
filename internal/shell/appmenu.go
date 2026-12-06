@@ -168,7 +168,7 @@ func (s *Shell) onMenu(action string) {
 	case "newtab":
 		s.openPalette("new")
 	case "location":
-		s.openPalette("url")
+		s.editURL()
 	case "reopen":
 		s.reopen()
 	case "close":

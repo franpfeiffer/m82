@@ -38,6 +38,7 @@ func (s *Shell) switchSpace(id int) {
 		return
 	}
 	if id == s.space && s.active != nil {
+		s.closePalette(true)
 		return
 	}
 	if id != privateSpace {

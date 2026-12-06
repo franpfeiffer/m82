@@ -177,6 +177,7 @@ func (s *Shell) open(url string, focus bool) *Tab {
 }
 
 func (s *Shell) activate(t *Tab) {
+	s.closePalette(false)
 	show := []*Tab{t}
 	if s.inPair(t) {
 		show = []*Tab{s.pair[0], s.pair[1]}
@@ -276,6 +277,7 @@ func (s *Shell) makeView(url string, chrome bool, ctx cef.ICefRequestContext, de
 	c.SetOnGotFocus(func(sender lcl.IObject, browser cef.ICefBrowser) {
 		if owns(c, browser) {
 			later(func() {
+				s.dismissPalette()
 				s.closeExtension()
 				if s.glanceOf(c) == nil {
 					s.closeGlance()
@@ -496,13 +498,18 @@ func (s *Shell) neighbor(i int) *Tab {
 }
 
 func (s *Shell) blank() {
+	s.closePalette(false)
 	s.hide(nil)
 	s.shown = nil
 	s.active = nil
 	s.docked()
 	s.win.SetTitle("m82")
 	s.changed()
-	s.openPalette("new")
+	if !s.keyTarget() {
+		s.openPalette("new")
+		return
+	}
+	s.focusContent()
 }
 
 func (s *Shell) navigate(url string) {
@@ -629,11 +636,19 @@ func (s *Shell) mayFocus() bool {
 	return mac || s.win.IsActive() || foreground()
 }
 
+func (s *Shell) keyTarget() bool {
+	return mac || s.active != nil || s.sideShown()
+}
+
 func (s *Shell) focusContent() {
 	if !s.mayFocus() {
 		return
 	}
 	keyMain()
+	if s.active == nil && !mac && s.sideShown() {
+		s.side.focus()
+		return
+	}
 	if s.active != nil && s.active.view != nil {
 		s.active.view.RequestFocus()
 		if s.active.chromium.Initialized() {

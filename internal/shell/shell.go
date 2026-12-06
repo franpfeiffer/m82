@@ -65,6 +65,7 @@ type Shell struct {
 	screenY       int32
 	paletteOpen   bool
 	paletteMode   string
+	paletteAt     time.Time
 	paletteH      int32
 
 	tabs         []*Tab
@@ -93,6 +94,7 @@ type Shell struct {
 	closed       []store.SavedTab
 	nextID       int
 	peeking      bool
+	editing      bool
 	finding      bool
 	dark         bool
 	undocking    int
@@ -235,8 +237,15 @@ func (s *Shell) place() {
 		return
 	}
 	w := s.settings.SidebarWidth
-	s.sideOV.SetBounds(cef.TCefRect{X: s.width - w, Y: 0, Width: w, Height: s.height})
-	show(s.sideOV, !s.settings.SidebarCollapsed || s.peeking)
+	x := s.width - w
+	if !mac && !s.sideShown() {
+		x = s.width
+		if linux {
+			x -= edge
+		}
+	}
+	s.sideOV.SetBounds(cef.TCefRect{X: x, Y: 0, Width: w, Height: s.height})
+	show(s.sideOV, !mac || s.sideShown())
 
 	area := s.width
 	if !s.settings.SidebarCollapsed {
@@ -247,6 +256,10 @@ func (s *Shell) place() {
 	show(s.paletteOV, s.paletteOpen)
 	s.placeExtension()
 	s.placeGlance()
+}
+
+func (s *Shell) sideShown() bool {
+	return !s.settings.SidebarCollapsed || s.peeking
 }
 
 func (s *Shell) background() cefTypes.TCefColor {
@@ -344,7 +357,7 @@ func (s *Shell) hover() {
 	switch {
 	case !s.peeking && inY && x >= right-edge && x <= right+1:
 		s.peek(true)
-	case s.peeking && !s.finding && !s.prompting() && (!inY || x < right-s.settings.SidebarWidth-12 || x > right+40):
+	case s.peeking && !s.finding && !s.editing && !s.prompting() && (!inY || x < right-s.settings.SidebarWidth-12 || x > right+40):
 		s.peek(false)
 	}
 }
