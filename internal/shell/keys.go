@@ -259,6 +259,10 @@ func (s *Shell) shortcut(key int32, m keyMods) func() {
 }
 
 func (s *Shell) closeTab() {
+	if s.active != nil && s.active.Pinned {
+		s.unloadPin(s.active)
+		return
+	}
 	if s.active == nil || len(s.tabs) == 1 {
 		s.win.Close()
 		return

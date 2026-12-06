@@ -498,6 +498,36 @@ func (s *Shell) close(t *Tab) {
 	s.blank()
 }
 
+func (s *Shell) unloadPin(t *Tab) {
+	if s.inPair(t) {
+		s.pair = [2]*Tab{}
+	}
+	if t == s.active {
+		next := s.previous
+		if next == nil || next == t || s.index(next) < 0 || !s.inSpace(next) {
+			next = nil
+			for _, x := range s.visible() {
+				if x != t && (next == nil || next.Pinned && !x.Pinned) {
+					next = x
+				}
+			}
+		}
+		if next != nil {
+			s.activate(next)
+		} else {
+			s.blank()
+		}
+	}
+	s.drop(t)
+	if t.Home != "" {
+		t.URL = t.Home
+	}
+	if s.previous == t {
+		s.previous = nil
+	}
+	s.changed()
+}
+
 func (s *Shell) neighbor(i int) *Tab {
 	for j := i; j < len(s.tabs); j++ {
 		if s.inSpace(s.tabs[j]) {

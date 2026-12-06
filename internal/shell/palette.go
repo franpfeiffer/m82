@@ -274,7 +274,9 @@ func (s *Shell) onSidebar(m message) {
 			s.activate(t)
 		}
 	case "close":
-		if t := s.find(m.ID); t != nil {
+		if t := s.find(m.ID); t != nil && t.Pinned && m.Mode != "force" {
+			s.unloadPin(t)
+		} else if t != nil {
 			s.close(t)
 		}
 	case "pin":

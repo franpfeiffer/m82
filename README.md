@@ -69,6 +69,7 @@ Right-click a tab for pin, mute, duplicate, split, folders, and move to another 
 ## Browsing features
 
 - **Workspaces**: pinned tabs are shared, other tabs belong to one workspace.
+- **Pinned tabs** stay when you close them. ⌘W or middle-click unloads the pin and resets it to the page you pinned. To remove it, unpin it or right-click → Close Tab.
 - **Folders**: right-click a tab and choose "New Folder with Tab", then drag tabs onto the folder. Click a folder to collapse it, double-click to rename it.
 - **Glance**: ⌥-click a link to preview it over the current page.
 - **Private tabs**: ⌘⇧N opens the Private workspace. Its tabs share an in-memory profile, and none of them go to history, the session, or saved passwords. Closing the last private tab discards its cookies and site data.
