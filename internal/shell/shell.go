@@ -136,6 +136,7 @@ func (s *Shell) Start() {
 	s.win.SetOnGetInitialBounds(func(sender lcl.IObject, w cef.ICefWindow, r *cef.TCefRect) {
 		*r = cef.TCefRect{X: 80, Y: 60, Width: 1280, Height: 820}
 	})
+	s.win.SetOnGetLinuxWindowProperties(appID)
 	s.win.SetOnCanResize(func(sender lcl.IObject, w cef.ICefWindow, r *bool) { *r = true })
 	s.win.SetOnCanMaximize(func(sender lcl.IObject, w cef.ICefWindow, r *bool) { *r = true })
 	s.win.SetOnCanMinimize(func(sender lcl.IObject, w cef.ICefWindow, r *bool) { *r = true })
@@ -407,6 +408,11 @@ func (s *Shell) canClose(sender lcl.IObject, w cef.ICefWindow, result *bool) {
 		_ = s.history.Flush()
 	}
 	*result = true
+}
+
+func appID(sender lcl.IObject, w cef.ICefWindow, p *cef.TLinuxWindowProperties, r *bool) {
+	p.WaylandAppId, p.WmClassClass, p.WmClassName = "m82", "m82", "m82"
+	*r = true
 }
 
 func show(ov cef.ICefOverlayController, on bool) {

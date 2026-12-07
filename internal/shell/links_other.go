@@ -10,11 +10,13 @@ import (
 var (
 	linksMu sync.Mutex
 	links   []string
+	woken   bool
 )
 
 func Listen(args []string) {
 	linksMu.Lock()
 	defer linksMu.Unlock()
+	woken = true
 	for _, a := range args {
 		if a != "" && !strings.HasPrefix(a, "-") {
 			links = append(links, a)
@@ -28,6 +30,14 @@ func incoming() []string {
 	out := links
 	links = nil
 	return out
+}
+
+func woke() bool {
+	linksMu.Lock()
+	defer linksMu.Unlock()
+	w := woken
+	woken = false
+	return w
 }
 
 func activateApp() {}

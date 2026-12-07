@@ -49,6 +49,7 @@ func (s *Shell) popupWindow(popup cef.ICefBrowserView) {
 		width, height := min(int32(520), s.width), min(int32(700), s.height)
 		*r = cef.TCefRect{X: s.screenX + (s.width-width)/2, Y: s.screenY + (s.height-height)/2, Width: width, Height: height}
 	})
+	w.SetOnGetLinuxWindowProperties(appID)
 	w.SetOnCanResize(func(sender lcl.IObject, win cef.ICefWindow, r *bool) { *r = true })
 	w.SetOnCanMinimize(func(sender lcl.IObject, win cef.ICefWindow, r *bool) { *r = true })
 	w.SetOnCanClose(func(sender lcl.IObject, win cef.ICefWindow, r *bool) { *r = true })

@@ -96,7 +96,7 @@ func main() {
 			*result = true
 		})
 	}
-	if runtime.GOOS != "linux" || os.Getenv("M82_GPU") == "1" {
+	if os.Getenv("M82_GPU") != "0" {
 		app.SetEnableGPU(true)
 	}
 	app.SetExternalMessagePump(false)

@@ -367,6 +367,8 @@ func checkMenu(action string, on bool) {
 	C.m82_check_menu(cs, C.int(v))
 }
 
+func woke() bool { return false }
+
 func activateApp() {
 	C.m82_activate()
 }

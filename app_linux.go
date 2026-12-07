@@ -31,7 +31,7 @@ func prepareApplication() {
 	if icon, err := os.ReadFile(filepath.Join(filepath.Dir(real), "m82.svg")); err == nil {
 		writeIfChanged(filepath.Join(data, "icons", "hicolor", "scalable", "apps", "m82.svg"), icon)
 	}
-	entry := "[Desktop Entry]\nType=Application\nName=m82\nGenericName=Web Browser\nComment=Browse the web\nExec=" + exe + " %U\nIcon=m82\nTerminal=false\nCategories=Network;WebBrowser;\nMimeType=text/html;application/xhtml+xml;x-scheme-handler/http;x-scheme-handler/https;\nStartupNotify=true\n"
+	entry := "[Desktop Entry]\nType=Application\nName=m82\nGenericName=Web Browser\nComment=Browse the web\nExec=" + exe + " %U\nIcon=m82\nTerminal=false\nCategories=Network;WebBrowser;\nMimeType=text/html;application/xhtml+xml;x-scheme-handler/http;x-scheme-handler/https;\nStartupNotify=true\nStartupWMClass=m82\n"
 	writeIfChanged(filepath.Join(data, "applications", "m82.desktop"), []byte(entry))
 }
 

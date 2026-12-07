@@ -1,7 +1,11 @@
 BIN := bin/m82
 TAGS := CEF150
+ifeq ($(shell uname),Darwin)
 export CGO_CFLAGS := -mmacosx-version-min=12.0
 export CGO_LDFLAGS := -mmacosx-version-min=12.0
+else
+export CGO_ENABLED := 0
+endif
 
 .PHONY: build prod runtime icon app dist run test vet clean
 

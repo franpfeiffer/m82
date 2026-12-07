@@ -7,6 +7,8 @@ import (
 	"os/exec"
 	"strings"
 	"time"
+
+	"github.com/godbus/dbus/v5"
 )
 
 func cursor() (int32, int32, bool) {
@@ -20,7 +22,16 @@ func foreground() bool {
 }
 
 func systemDark() bool {
-	return true
+	bus, err := dbus.SessionBus()
+	if err != nil {
+		return true
+	}
+	var v dbus.Variant
+	if bus.Object("org.freedesktop.portal.Desktop", "/org/freedesktop/portal/desktop").Call("org.freedesktop.portal.Settings.ReadOne", 0, "org.freedesktop.appearance", "color-scheme").Store(&v) != nil {
+		return true
+	}
+	scheme, _ := v.Value().(uint32)
+	return scheme != 2
 }
 
 func keyChild(width, height int32) bool {
