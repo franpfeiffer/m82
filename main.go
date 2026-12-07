@@ -108,6 +108,7 @@ func main() {
 		app.SetCheckCEFFiles(false)
 	}
 
+	aacJS := youtubeAAC()
 	app.SetOnContextCreated(func(browser cefapi.ICefBrowser, frame cefapi.ICefFrame, ctx cefapi.ICefv8Context) {
 		if frame.IsMain() {
 			pm := cefapi.ProcessMessageRef.New("m82pid")
@@ -117,8 +118,11 @@ func main() {
 			args.Release()
 			pm.Release()
 		}
-		if u, err := url.Parse(frame.GetUrl()); err == nil && !settings.AV1 && youtube(u.Hostname()) {
-			frame.ExecuteJavaScript(noAV1, "", 0)
+		if u, err := url.Parse(frame.GetUrl()); err == nil && youtube(u.Hostname()) {
+			if !settings.AV1 {
+				frame.ExecuteJavaScript(noAV1, "", 0)
+			}
+			frame.ExecuteJavaScript(aacJS, "", 0)
 		}
 	})
 
@@ -151,6 +155,12 @@ const noAV1 = `(() => {
     const play = HTMLMediaElement.prototype.canPlayType;
     HTMLMediaElement.prototype.canPlayType = function (t) { return av1(t) ? "" : play.call(this, t); };
 })();`
+
+func youtubeAAC() string {
+	dec, _ := ui.ReadFile("ui/aac.js")
+	mse, _ := ui.ReadFile("ui/mse.js")
+	return "(() => {\n" + string(dec) + "\n" + string(mse) + "})();"
+}
 
 func youtube(host string) bool {
 	return host == "youtube.com" || strings.HasSuffix(host, ".youtube.com") || host == "youtube-nocookie.com" || strings.HasSuffix(host, ".youtube-nocookie.com")
