@@ -32,6 +32,7 @@ Most of these were reproduced in an x86_64 Ubuntu 24.04 container (Xvfb plus ope
 |---|---|---|---|
 | 0.5.1 | panic in webkit2gtk init on start | energy assumed WebKitGTK 4.0 | vendored patch (above) |
 | 0.5.4 | GPU process launch failed, app exits | zygote | `SetDisableZygote(true)` |
+| 0.5.24 | Segfault on start under Wayland after `'--ozone-platform=wayland' is not compatible with Vulkan` | GPU enabled on all platforms | GPU off on Linux unless `M82_GPU=1`, Vulkan features disabled |
 | 0.5.5 | not in the app launcher | none | `app_linux.go` writes `~/.local/share/applications/m82.desktop` and `icons/hicolor/scalable/apps/m82.svg` on every launch, with the Cellar path mapped to `<prefix>/bin/m82`. It skips this when `M82_PROFILE` is set, so test copies don't overwrite it. |
 | 0.5.6 | segfault 2–40s after start, or on the first key typed in the command bar | `later()` called CEF from goroutines (update timer, ticker, suggestion fetch) | the queue and pump (above) |
 | 0.5.6 | Ctrl+T command bar takes one key, then focus vanishes | `place()` called `SetVisible(true)` on overlays that were already visible, and on Linux that re-activates them | `show(ov, on)` only toggles on change |

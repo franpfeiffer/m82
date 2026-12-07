@@ -63,6 +63,9 @@ func main() {
 	app.SetDisableBackgroundNetworking(true)
 	settings := st.LoadSettings()
 	disabled := "Translate,MediaRouter,OptimizationHints,AutofillServerCommunication,InterestFeedContentSuggestions,FedCm,BackForwardCache"
+	if runtime.GOOS == "linux" {
+		disabled += ",Vulkan,DefaultANGLEVulkan,VulkanFromANGLE"
+	}
 	if settings.SharedProcesses {
 		disabled += ",IsolateOrigins,site-per-process"
 		app.AddCustomCommandLine("disable-site-isolation-trials", "")
@@ -93,7 +96,9 @@ func main() {
 			*result = true
 		})
 	}
-	app.SetEnableGPU(true)
+	if runtime.GOOS != "linux" || os.Getenv("M82_GPU") == "1" {
+		app.SetEnableGPU(true)
+	}
 	app.SetExternalMessagePump(false)
 	app.SetMultiThreadedMessageLoop(false)
 	if runtime.GOOS == "linux" {
