@@ -294,6 +294,8 @@ func (s *Shell) onSidebar(m message) {
 		if t := s.find(m.ID); t != nil {
 			s.mute(t)
 		}
+	case "unload":
+		s.unload(s.find(m.ID))
 	case "move":
 		s.move(s.index(s.find(m.ID)), s.index(s.find(m.To)))
 	case "back":

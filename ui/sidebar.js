@@ -451,7 +451,9 @@ function tabMenu(t, e) {
         entries.push("-", { label: "Move to" });
         others.forEach((w) => entries.push({ text: w.name, run: () => send("moveSpace", { id: t.id, to: w.id }) }));
     }
-    entries.push("-", { text: "Close Tab", run: () => send("close", { id: t.id, mode: "force" }) });
+    entries.push("-");
+    if (!t.asleep) entries.push({ text: "Unload Tab", run: () => send("unload", { id: t.id }) });
+    entries.push({ text: "Close Tab", run: () => send("close", { id: t.id, mode: "force" }) });
     showMenu(entries, e);
 }
 

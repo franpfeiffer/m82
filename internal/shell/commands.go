@@ -29,7 +29,10 @@ func (s *Shell) commands() []command {
 	if ok, current := defaultBrowser(); ok && !current {
 		out = append(out, command{"Set m82 as Default Browser", "default"})
 	}
-	out = append(out, command{"Settings", "settings"}, command{"Copy URL", "copyurl"}, command{"New Private Tab", "private"})
+	out = append(out, command{"Settings", "settings"}, command{"Task Manager", "tasks"}, command{"Copy URL", "copyurl"}, command{"New Private Tab", "private"})
+	if s.active != nil {
+		out = append(out, command{"Unload Tab", "unload"})
+	}
 	if len(s.privateTabs()) > 0 {
 		out = append(out, command{"Close All Private Tabs", "private:close"})
 	}
@@ -81,10 +84,14 @@ func (s *Shell) command(action string) {
 		s.savePDF()
 	case "settings":
 		s.openSettings()
+	case "tasks":
+		s.openTasks()
 	case "chromium":
 		s.open("chrome://settings", true)
 	case "copyurl":
 		s.copyURL()
+	case "unload":
+		s.unload(s.active)
 	case "accent":
 		s.side.emit("accentPicker", nil)
 		if s.settings.SidebarCollapsed {

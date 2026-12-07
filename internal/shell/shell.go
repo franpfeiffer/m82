@@ -62,6 +62,10 @@ type Shell struct {
 	settingsUI  *uiView
 	settingsOV  cef.ICefOverlayController
 	settingsOn  bool
+	tasksUI     *uiView
+	tasksOV     cef.ICefOverlayController
+	tasksOn     bool
+	tasksGen    int
 	glanceBarOV cef.ICefOverlayController
 
 	width, height int32
@@ -253,6 +257,7 @@ func (s *Shell) place() {
 	s.placeExtension()
 	s.placeGlance()
 	s.placeSettings()
+	s.placeTasks()
 }
 
 func (s *Shell) measure(b cef.TCefRect) {
@@ -389,6 +394,7 @@ func (s *Shell) tick() {
 			later(func() {
 				s.checkUpdate()
 				s.syncRound()
+				s.sweep()
 				s.refreshExtensions()
 				_ = s.history.Flush()
 			})

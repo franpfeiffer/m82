@@ -1,6 +1,7 @@
 package shell
 
 import (
+	"slices"
 	"time"
 
 	"github.com/energye/cef/cef"
@@ -8,6 +9,8 @@ import (
 
 	"m82/internal/search"
 )
+
+var unloadChoices = []int{0, 5, 10, 30, 60}
 
 type settingsChoice struct {
 	ID   string `json:"id"`
@@ -18,6 +21,8 @@ type settingsState struct {
 	Version    string           `json:"version"`
 	Engine     string           `json:"engine"`
 	Engines    []settingsChoice `json:"engines"`
+	Unload     int              `json:"unload"`
+	Unloads    []int            `json:"unloads"`
 	Accent     string           `json:"accent"`
 	AV1        bool             `json:"av1"`
 	Shared     bool             `json:"shared"`
@@ -39,6 +44,7 @@ func (s *Shell) toggleSettings() {
 
 func (s *Shell) openSettings() {
 	s.closePalette(false)
+	s.closeTasks()
 	if s.settingsUI == nil {
 		s.settingsUI = s.newUIView(s.page("settings"), s.onSettings)
 		s.settingsOV = s.win.AddOverlayView(s.settingsUI.view.BrowserView(), cefTypes.CEF_DOCKING_MODE_CUSTOM, true)
@@ -67,14 +73,18 @@ func (s *Shell) placeSettings() {
 	if s.settingsOV == nil {
 		return
 	}
+	s.settingsOV.SetBounds(s.dialogBounds())
+	show(s.settingsOV, s.settingsOn)
+}
+
+func (s *Shell) dialogBounds() cef.TCefRect {
 	area := s.width
 	if !s.settings.SidebarCollapsed {
 		area -= s.settings.SidebarWidth
 	}
 	w := max(min(int32(560), area-4*gap), 320)
 	h := max(min(int32(680), s.height-8*gap), 320)
-	s.settingsOV.SetBounds(cef.TCefRect{X: max((area-w)/2, gap), Y: max((s.height-h)/2, gap), Width: w, Height: h})
-	show(s.settingsOV, s.settingsOn)
+	return cef.TCefRect{X: max((area-w)/2, gap), Y: max((s.height-h)/2, gap), Width: w, Height: h}
 }
 
 func (s *Shell) pushSettings() {
@@ -85,6 +95,8 @@ func (s *Shell) pushSettings() {
 		Version:   s.version,
 		Engine:    string(s.settings.Engine),
 		Engines:   []settingsChoice{{string(search.Google), search.Google.Name()}, {string(search.DuckDuckGo), search.DuckDuckGo.Name()}},
+		Unload:    s.settings.UnloadMinutes,
+		Unloads:   unloadChoices,
 		Accent:    s.settings.Accent,
 		AV1:       s.settings.AV1,
 		Shared:    s.settings.SharedProcesses,
@@ -119,6 +131,11 @@ func (s *Shell) onSettings(m message) {
 	case "shared":
 		s.settings.SharedProcesses = m.Allow
 		_ = s.store.SaveSettings(s.settings)
+	case "unload":
+		if slices.Contains(unloadChoices, m.To) {
+			s.settings.UnloadMinutes = m.To
+			_ = s.store.SaveSettings(s.settings)
+		}
 	case "accent":
 		s.setAccent(m.Text)
 		s.syncSoon()

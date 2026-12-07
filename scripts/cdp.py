@@ -12,6 +12,8 @@ def target(port, which):
             return u.startswith("data:") and 'id="expand"' in d
         if which == "settings":
             return u.startswith("data:") and '<title>m82 Settings</title>' in d
+        if which == "tasks":
+            return u.startswith("data:") and '<title>m82 Task Manager</title>' in d
         return not u.startswith(("data:", "devtools")) and which in u
     pages = json.load(urllib.request.urlopen(f"http://127.0.0.1:{port}/json"))
     return next(t for t in pages if t["type"] == "page" and match(t["url"]))

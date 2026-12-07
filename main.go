@@ -108,13 +108,19 @@ func main() {
 		app.SetCheckCEFFiles(false)
 	}
 
-	if !settings.AV1 {
-		app.SetOnContextCreated(func(browser cefapi.ICefBrowser, frame cefapi.ICefFrame, ctx cefapi.ICefv8Context) {
-			if u, err := url.Parse(frame.GetUrl()); err == nil && youtube(u.Hostname()) {
-				frame.ExecuteJavaScript(noAV1, "", 0)
-			}
-		})
-	}
+	app.SetOnContextCreated(func(browser cefapi.ICefBrowser, frame cefapi.ICefFrame, ctx cefapi.ICefv8Context) {
+		if frame.IsMain() {
+			pm := cefapi.ProcessMessageRef.New("m82pid")
+			args := pm.GetArgumentList()
+			args.SetInt(0, int32(os.Getpid()))
+			frame.SendProcessMessage(cefTypes.PID_BROWSER, pm)
+			args.Release()
+			pm.Release()
+		}
+		if u, err := url.Parse(frame.GetUrl()); err == nil && !settings.AV1 && youtube(u.Hostname()) {
+			frame.ExecuteJavaScript(noAV1, "", 0)
+		}
+	})
 
 	switch {
 	case app.IsMainProcess():

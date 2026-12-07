@@ -19,6 +19,7 @@ type Settings struct {
 	DownloadDir      string        `json:"downloadDir,omitempty"`
 	AV1              bool          `json:"av1,omitempty"`
 	SharedProcesses  bool          `json:"sharedProcesses,omitempty"`
+	UnloadMinutes    int           `json:"unloadAfter,omitempty"`
 }
 
 type SavedTab struct {

@@ -4,6 +4,7 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/energye/cef/cef"
 	cefTypes "github.com/energye/cef/cef/types"
@@ -37,6 +38,8 @@ type Tab struct {
 	devtools cef.ICEFPanelComponent_150
 	devID    int32
 	inspect  bool
+	pid      int
+	seen     time.Time
 }
 
 type tabState struct {
@@ -215,6 +218,7 @@ func (s *Shell) activate(t *Tab) {
 	s.lastActive[s.space] = t
 	s.active = t
 	for _, x := range show {
+		x.seen = time.Now()
 		if x.view == nil {
 			s.wake(x, true)
 		} else {
@@ -420,6 +424,7 @@ func (s *Shell) makeView(url string, chrome bool, ctx cef.ICefRequestContext, de
 }
 
 func (s *Shell) wake(t *Tab, visible bool) {
+	t.seen = time.Now()
 	if t.Chrome {
 		t.chromium, t.view = s.chromeC, s.chromeV
 		t.chromium.LoadURLWithStrFrame(t.URL, t.chromium.Browser().GetMainFrame())
@@ -450,7 +455,7 @@ func (s *Shell) drop(t *Tab) {
 		s.undocking++
 		c.CloseDevTools()
 	}
-	t.chromium, t.view, t.Loading, t.Audible = nil, nil, false, false
+	t.chromium, t.view, t.Loading, t.Audible, t.pid = nil, nil, false, false, 0
 	s.shown = slices.DeleteFunc(s.shown, func(x *Tab) bool { return x == t })
 	if t.Chrome {
 		c.LoadURLWithStrFrame("about:blank", c.Browser().GetMainFrame())
@@ -548,6 +553,53 @@ func (s *Shell) unloadPin(t *Tab) {
 		s.previous = nil
 	}
 	s.changed()
+}
+
+func (s *Shell) unload(t *Tab) bool {
+	if t == nil || t.chromium == nil {
+		return false
+	}
+	if t == s.active {
+		next := s.previous
+		if next == nil || next == t || s.index(next) < 0 || !s.inSpace(next) {
+			next = nil
+			for _, x := range s.visible() {
+				if x != t && (next == nil || next.chromium == nil && x.chromium != nil) {
+					next = x
+				}
+			}
+		}
+		if next == nil {
+			return false
+		}
+		s.pair = [2]*Tab{}
+		s.activate(next)
+	} else if s.inPair(t) {
+		s.unsplit()
+	}
+	s.drop(t)
+	if s.previous == t {
+		s.previous = nil
+	}
+	s.changed()
+	return true
+}
+
+func (s *Shell) sweep() {
+	if s.settings.UnloadMinutes <= 0 {
+		return
+	}
+	limit := time.Duration(s.settings.UnloadMinutes) * time.Minute
+	dirty := false
+	for _, t := range s.tabs {
+		if t != s.active && !t.Audible && !slices.Contains(s.shown, t) && t.chromium != nil && time.Since(t.seen) > limit {
+			s.drop(t)
+			dirty = true
+		}
+	}
+	if dirty {
+		s.push()
+	}
 }
 
 func (s *Shell) neighbor(i int) *Tab {

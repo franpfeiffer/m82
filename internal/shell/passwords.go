@@ -60,6 +60,16 @@ func (s *Shell) handlePasswords(c cef.IChromium_150) {
 		if frame == nil || !frame.IsMain() || !owns(c, browser) {
 			return
 		}
+		if msg.GetName() == "m82pid" {
+			*handled = true
+			pid := int(msg.GetArgumentList().GetInt(0))
+			later(func() {
+				if t := s.tabOf(c); t != nil {
+					t.pid = pid
+				}
+			})
+			return
+		}
 		m, ok := decode(msg)
 		if !ok {
 			return
