@@ -94,6 +94,8 @@ type Shell struct {
 	space        int
 	lastActive   map[int]*Tab
 	shown        []*Tab
+	cinema       *Tab
+	cinemaWin    bool
 	pair         [2]*Tab
 	previous     *Tab
 	downloads    []*download
@@ -157,6 +159,7 @@ func (s *Shell) Start() {
 		s.measure(b)
 		s.place()
 	})
+	s.win.SetOnWindowFullscreenTransition(func(sender lcl.IObject, w cef.ICefWindow, done bool) { s.windowFullscreened(done) })
 	s.win.SetOnCanClose(s.canClose)
 	s.win.SetOnWindowClosing(func(sender lcl.IObject, w cef.ICefWindow) { s.quit() })
 	s.win.CreateTopLevelWindow()
@@ -236,7 +239,7 @@ func (s *Shell) apply() {
 	})
 	box.SetFlexForView(s.content.AsView(), 3)
 	box.SetFlexForView(s.dev.AsView(), 2)
-	s.spacer.SetVisible(!collapsed)
+	s.spacer.SetVisible(!collapsed && s.cinema == nil)
 	s.column.Layout()
 	s.win.Layout()
 	s.place()
@@ -255,7 +258,7 @@ func (s *Shell) place() {
 		}
 	}
 	s.sideOV.SetBounds(cef.TCefRect{X: x, Y: 0, Width: w, Height: s.height})
-	show(s.sideOV, !mac || s.sideShown())
+	show(s.sideOV, s.cinema == nil && (!mac || s.sideShown()))
 
 	area := s.width
 	if !s.settings.SidebarCollapsed {
@@ -278,7 +281,7 @@ func (s *Shell) measure(b cef.TCefRect) {
 }
 
 func (s *Shell) sideShown() bool {
-	return !s.settings.SidebarCollapsed || s.peeking
+	return s.cinema == nil && (!s.settings.SidebarCollapsed || s.peeking)
 }
 
 func (s *Shell) background() cefTypes.TCefColor {
@@ -360,7 +363,7 @@ func (s *Shell) peek(on bool) {
 }
 
 func (s *Shell) hover() {
-	if !s.built || !s.settings.SidebarCollapsed || s.paletteOpen {
+	if !s.built || !s.settings.SidebarCollapsed || s.paletteOpen || s.cinema != nil {
 		return
 	}
 	x, y, ok := cursor()

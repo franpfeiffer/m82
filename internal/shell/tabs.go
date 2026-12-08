@@ -213,6 +213,9 @@ func (s *Shell) add(url string, focus bool, after *Tab) *Tab {
 }
 
 func (s *Shell) activate(t *Tab) {
+	if s.cinema != t {
+		s.exitCinema()
+	}
 	s.closePalette(false)
 	show := []*Tab{t}
 	if s.inPair(t) {
@@ -264,6 +267,7 @@ func (s *Shell) newView(url string, chrome bool, ctx cef.ICefRequestContext) (ce
 	var v cef.ICEFBrowserViewComponent_150
 	c, v := s.makeView(url, chrome, ctx, func() { s.content.RemoveChildView(v.BrowserView()) })
 	s.content.AddChildView(v.BrowserView())
+	s.watchFullscreen(c)
 	return c, v
 }
 
@@ -491,6 +495,9 @@ func (s *Shell) drop(t *Tab) {
 }
 
 func (s *Shell) close(t *Tab) {
+	if s.cinema == t {
+		s.exitCinema()
+	}
 	i := s.index(t)
 	if i < 0 {
 		return
@@ -567,6 +574,9 @@ func (s *Shell) unloadPin(t *Tab) {
 }
 
 func (s *Shell) unload(t *Tab) bool {
+	if s.cinema == t {
+		s.exitCinema()
+	}
 	if t == nil || t.chromium == nil {
 		return false
 	}
@@ -725,7 +735,7 @@ func (s *Shell) docked() {
 	open := false
 	for _, t := range s.tabs {
 		if t.devtools != nil {
-			show := t == s.active && t.inspect
+			show := t == s.active && t.inspect && s.cinema == nil
 			t.devtools.SetVisible(show)
 			open = open || show
 		}
