@@ -158,13 +158,17 @@ func (s *Shell) openFrom(src *Tab, url string, focus bool) {
 	}
 	space := s.space
 	s.space = src.Space
-	s.open(url, focus)
+	s.add(url, focus, src)
 	if !focus {
 		s.space = space
 	}
 }
 
 func (s *Shell) open(url string, focus bool) *Tab {
+	return s.add(url, focus, nil)
+}
+
+func (s *Shell) add(url string, focus bool, after *Tab) *Tab {
 	if chromePage(url) && s.space == privateSpace && s.lastNormal != 0 {
 		s.space = s.lastNormal
 	}
@@ -181,11 +185,18 @@ func (s *Shell) open(url string, focus bool) *Tab {
 	t := s.newTab(url, url, false)
 	t.Chrome = chromePage(url)
 	i := len(s.tabs)
-	if s.active != nil {
-		i = s.index(s.active) + 1
-		if f := s.active.Folder; f != 0 {
+	if after != nil && s.index(after) >= 0 {
+		i = s.index(after) + 1
+		if f := after.Folder; f != 0 {
 			for i < len(s.tabs) && s.tabs[i].Folder == f {
 				i++
+			}
+		}
+	} else {
+		for j, o := range s.tabs {
+			if o.Space == t.Space && !o.Pinned {
+				i = j
+				break
 			}
 		}
 	}
