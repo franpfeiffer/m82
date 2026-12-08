@@ -51,7 +51,7 @@ var (
 type Application struct {
 	cef.ICefApplication
 	application.Application
-	postMessage              *tPostMessage
+	postMessage              map[int32]*tPostMessage
 	onContextCreated         cef.TOnContextCreatedEvent
 	onProcessMessageReceived cef.TOnProcessMessageReceivedEvent
 	onRegisterCustomSchemes  cef.TOnRegisterCustomSchemesEvent

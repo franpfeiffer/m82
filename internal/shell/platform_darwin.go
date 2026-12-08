@@ -99,13 +99,15 @@ static void m82_clipboard(const char *s) {
 }
 
 - (char *)take {
-	NSString *joined;
-	@synchronized (self) {
-		if (pending.count == 0) return NULL;
-		joined = [pending componentsJoinedByString:@"\n"];
-		[pending removeAllObjects];
+	@autoreleasepool {
+		NSString *joined;
+		@synchronized (self) {
+			if (pending.count == 0) return NULL;
+			joined = [pending componentsJoinedByString:@"\n"];
+			[pending removeAllObjects];
+		}
+		return strdup(joined.UTF8String);
 	}
-	return strdup(joined.UTF8String);
 }
 @end
 
@@ -157,13 +159,15 @@ static void m82_make_default(void) {
 }
 
 - (char *)take {
-	NSString *joined;
-	@synchronized (self) {
-		if (pending.count == 0) return NULL;
-		joined = [pending componentsJoinedByString:@"\n"];
-		[pending removeAllObjects];
+	@autoreleasepool {
+		NSString *joined;
+		@synchronized (self) {
+			if (pending.count == 0) return NULL;
+			joined = [pending componentsJoinedByString:@"\n"];
+			[pending removeAllObjects];
+		}
+		return strdup(joined.UTF8String);
 	}
-	return strdup(joined.UTF8String);
 }
 @end
 

@@ -6,6 +6,8 @@ import (
 	"os"
 	"os/exec"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/godbus/dbus/v5"
@@ -21,17 +23,44 @@ func foreground() bool {
 	return false
 }
 
+var dark struct {
+	once sync.Once
+	on   atomic.Bool
+}
+
 func systemDark() bool {
+	dark.once.Do(func() {
+		dark.on.Store(true)
+		go watchDark()
+	})
+	return dark.on.Load()
+}
+
+func watchDark() {
 	bus, err := dbus.SessionBus()
 	if err != nil {
-		return true
+		return
+	}
+	set := func(v dbus.Variant) {
+		scheme, _ := v.Value().(uint32)
+		dark.on.Store(scheme != 2)
 	}
 	var v dbus.Variant
-	if bus.Object("org.freedesktop.portal.Desktop", "/org/freedesktop/portal/desktop").Call("org.freedesktop.portal.Settings.ReadOne", 0, "org.freedesktop.appearance", "color-scheme").Store(&v) != nil {
-		return true
+	if bus.Object("org.freedesktop.portal.Desktop", "/org/freedesktop/portal/desktop").Call("org.freedesktop.portal.Settings.ReadOne", 0, "org.freedesktop.appearance", "color-scheme").Store(&v) == nil {
+		set(v)
 	}
-	scheme, _ := v.Value().(uint32)
-	return scheme != 2
+	if bus.AddMatchSignal(dbus.WithMatchInterface("org.freedesktop.portal.Settings"), dbus.WithMatchMember("SettingChanged")) != nil {
+		return
+	}
+	ch := make(chan *dbus.Signal, 8)
+	bus.Signal(ch)
+	for sig := range ch {
+		if len(sig.Body) == 3 && sig.Body[0] == "org.freedesktop.appearance" && sig.Body[1] == "color-scheme" {
+			if v, ok := sig.Body[2].(dbus.Variant); ok {
+				set(v)
+			}
+		}
+	}
 }
 
 func keyChild(width, height int32) bool {

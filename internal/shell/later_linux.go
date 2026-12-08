@@ -12,7 +12,10 @@ var queue struct {
 	fns []func()
 }
 
-var tick cef.IEngTask
+var (
+	tick cef.IEngTask
+	idle int
+)
 
 func later(fn func()) {
 	queue.Lock()
@@ -28,10 +31,16 @@ func pump() {
 	for _, fn := range fns {
 		fn()
 	}
+	delay := int64(10)
+	if len(fns) > 0 {
+		idle = 0
+	} else if idle++; idle > 100 {
+		delay = 50
+	}
 	for tick == nil {
 		t := cef.NewEngTask()
 		t.SetOnTaskExecute(pump)
 		tick = cef.AsEngTask(t.AsIntfTask())
 	}
-	cef.MiscFunc.CefPostDelayedTask(cefTypes.TID_UI, tick, 10)
+	cef.MiscFunc.CefPostDelayedTask(cefTypes.TID_UI, tick, delay)
 }

@@ -173,9 +173,8 @@ func (s *Shell) onDismiss(id int, fn func()) {
 	}
 }
 
-func (s *Shell) openIncoming() {
-	list := incoming()
-	if w := woke(); len(list) == 0 && !w || !s.built {
+func (s *Shell) openIncoming(list []string, w bool) {
+	if len(list) == 0 && !w || !s.built {
 		return
 	}
 	for _, u := range list {

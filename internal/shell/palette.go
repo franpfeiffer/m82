@@ -405,7 +405,7 @@ func (s *Shell) onSidebar(m message) {
 func (s *Shell) page(name string) string {
 	html, err := readFile(s.ui, "ui/"+name+".html")
 	if err != nil {
-		return "about:blank"
+		return ""
 	}
 	css, _ := readFile(s.ui, "ui/base.css")
 	omni, _ := readFile(s.ui, "ui/omni.js")
@@ -413,5 +413,5 @@ func (s *Shell) page(name string) string {
 	js = omni + js
 	html = strings.Replace(html, "<!--style-->", "<style>"+css+"</style>", 1)
 	html = strings.Replace(html, "<!--script-->", "<script>"+js+"</script>", 1)
-	return "data:text/html;charset=utf-8," + url.PathEscape(html)
+	return html
 }

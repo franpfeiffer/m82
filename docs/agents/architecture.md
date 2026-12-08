@@ -27,7 +27,7 @@
 ## Shell model
 
 - One CEF Views window. Each tab is its own Alloy-style `BrowserView`, which lets m82 control layout. Chrome pages (`chrome://...`) share a single Chrome-style tab, because CEF allows only one Chrome-style view per window and it must be added first.
-- UI views (sidebar, palette, glance bar) are Alloy browsers loading `data:` URLs from `ui/`. They run in a separate in-memory request context (`s.uiCtx`) so they never show up in history.
+- UI views (sidebar, palette, glance bar, settings, tasks) are Alloy browsers loading `https://m82.invalid/<name>`, served from memory by `newUIView` through `SetOnGetResourceHandler` (pages built in `ui/` by `page()`). One origin means `--process-per-site` puts them all in one renderer. They run in a separate in-memory request context (`s.uiCtx`) so they never show up in history.
 - **UI to Go:** JS sends process messages that `bridge.go` decodes into a `message{Op, ...}`. Handlers run on the UI thread through `later(fn)`.
 - **Go to UI:** `uiView.emit(name, data)`. `push()` in `tabs.go` sends the whole sidebar `state`: tabs, active, engine, canBack, canForward, zoom, bookmarked, spaces, folders, space, notices, collapsed, peeking, prompt, save.
 - `changed()` covers saving the session, `push()`, and scheduling sync. Call it after any state mutation.

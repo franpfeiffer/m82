@@ -23,7 +23,7 @@ func (s *Shell) openTasks() {
 	s.closePalette(false)
 	s.closeSettings()
 	if s.tasksUI == nil {
-		s.tasksUI = s.newUIView(s.page("tasks"), s.onTasks)
+		s.tasksUI = s.newUIView("tasks", s.onTasks)
 		s.tasksOV = s.win.AddOverlayView(s.tasksUI.view.BrowserView(), cefTypes.CEF_DOCKING_MODE_CUSTOM, true)
 		show(s.tasksOV, false)
 	}

@@ -49,7 +49,7 @@ func (s *Shell) openGlance(from *Tab, url string) {
 	})
 	g.ov = s.win.AddOverlayView(g.v.BrowserView(), cefTypes.CEF_DOCKING_MODE_CUSTOM, true)
 	if s.glanceUI == nil {
-		s.glanceUI = s.newUIView(s.page("glancebar"), s.onGlance)
+		s.glanceUI = s.newUIView("glancebar", s.onGlance)
 		s.glanceBarOV = s.win.AddOverlayView(s.glanceUI.view.BrowserView(), cefTypes.CEF_DOCKING_MODE_CUSTOM, true)
 	}
 	s.glance = g

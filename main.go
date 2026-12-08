@@ -159,7 +159,7 @@ const noAV1 = `(() => {
 func youtubeAAC() string {
 	dec, _ := ui.ReadFile("ui/aac.js")
 	mse, _ := ui.ReadFile("ui/mse.js")
-	return "(() => {\n" + string(dec) + "\n" + string(mse) + "})();"
+	return "(() => {\nlet load;\nfunction Transcoder() {\nload = load || (() => {\n" + string(dec) + "\nreturn Transcoder;\n})();\nreturn new load();\n}\n" + string(mse) + "})();"
 }
 
 func youtube(host string) bool {

@@ -4,6 +4,8 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/energye/cef/cef"
@@ -23,6 +25,13 @@ const (
 )
 
 type Shell struct {
+	pushing bool
+	watch   atomic.Bool
+	saver   struct {
+		sync.Mutex
+		write sync.Mutex
+		next  *store.Session
+	}
 	store    *store.Store
 	settings store.Settings
 	history  *store.History
@@ -156,13 +165,13 @@ func (s *Shell) Start() {
 func (s *Shell) build() {
 	s.win.SetTitle("m82")
 	s.layout()
-	s.chromeC, s.chromeV = s.newView("about:blank", true, nil)
+	s.chromeC, s.chromeV = s.newView("", true, nil)
 	s.chromeV.SetVisible(false)
 
-	s.side = s.newUIView(s.page("sidebar"), s.onSidebar)
+	s.side = s.newUIView("sidebar", s.onSidebar)
 	s.sideOV = s.win.AddOverlayView(s.side.view.BrowserView(), cefTypes.CEF_DOCKING_MODE_CUSTOM, true)
 
-	s.palette = s.newUIView(s.page("palette"), s.onPalette)
+	s.palette = s.newUIView("palette", s.onPalette)
 	s.paletteOV = s.win.AddOverlayView(s.palette.view.BrowserView(), cefTypes.CEF_DOCKING_MODE_CUSTOM, true)
 	show(s.paletteOV, false)
 
@@ -219,6 +228,7 @@ func (s *Shell) layout() {
 
 func (s *Shell) apply() {
 	collapsed := s.settings.SidebarCollapsed
+	s.watch.Store(collapsed && !linux)
 	box := s.column.SetToBoxLayout(cef.TCefBoxLayoutSettings{
 		CrossAxisAlignment:  cefTypes.CEF_AXIS_ALIGNMENT_STRETCH,
 		DefaultFlex:         1,
@@ -375,20 +385,32 @@ func (s *Shell) tick() {
 	fast := time.NewTicker(60 * time.Millisecond)
 	second := time.NewTicker(time.Second)
 	slow := time.NewTicker(30 * time.Second)
+	dark := systemDark()
 	defer fast.Stop()
 	defer second.Stop()
 	defer slow.Stop()
 	for {
 		select {
 		case <-fast.C:
+			links, w, acts := incoming(), woke(), menuActions()
+			if len(links) == 0 && !w && len(acts) == 0 && !s.watch.Load() {
+				continue
+			}
 			later(func() {
 				s.hover()
-				s.openIncoming()
-				for _, a := range menuActions() {
+				s.openIncoming(links, w)
+				for _, a := range acts {
 					s.onMenu(a)
 				}
 			})
 		case <-second.C:
+			if linux {
+				if d := systemDark(); d == dark {
+					continue
+				} else {
+					dark = d
+				}
+			}
 			later(s.theme)
 		case <-slow.C:
 			later(func() {
@@ -411,6 +433,7 @@ func (s *Shell) canClose(sender lcl.IObject, w cef.ICefWindow, result *bool) {
 	if !s.closing {
 		s.closing = true
 		s.save()
+		s.writeSession()
 		_ = s.history.Flush()
 	}
 	*result = true

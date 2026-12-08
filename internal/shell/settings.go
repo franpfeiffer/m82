@@ -46,7 +46,7 @@ func (s *Shell) openSettings() {
 	s.closePalette(false)
 	s.closeTasks()
 	if s.settingsUI == nil {
-		s.settingsUI = s.newUIView(s.page("settings"), s.onSettings)
+		s.settingsUI = s.newUIView("settings", s.onSettings)
 		s.settingsOV = s.win.AddOverlayView(s.settingsUI.view.BrowserView(), cefTypes.CEF_DOCKING_MODE_CUSTOM, true)
 		show(s.settingsOV, false)
 	}
@@ -108,7 +108,7 @@ func (s *Shell) pushSettings() {
 	for _, c := range s.importCommands() {
 		st.Imports = append(st.Imports, settingsChoice{c.action, c.title})
 	}
-	s.settingsUI.emit("settings", st)
+	s.settingsUI.emitState("settings", st)
 }
 
 func (s *Shell) onSettings(m message) {

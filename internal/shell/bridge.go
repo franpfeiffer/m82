@@ -33,19 +33,30 @@ type uiView struct {
 	chromium cef.IChromium_150
 	view     cef.ICEFBrowserViewComponent_150
 	ready    bool
+	last     map[string]string
 }
 
-func (s *Shell) newUIView(html string, handle func(message)) *uiView {
+const uiOrigin = "https://m82.invalid/"
+
+func (s *Shell) newUIView(name string, handle func(message)) *uiView {
+	html := uiOrigin + name
+	body := []byte(s.page(name))
 	u := &uiView{
 		chromium: cef.NewChromium(s.owner),
 		view:     cef.NewBrowserViewComponent(s.owner),
 	}
+	u.chromium.Options().SetBackgroundColor(s.background())
 	u.view.SetOnGetBrowserRuntimeStyle(func(sender lcl.IObject, r *cefTypes.TCefRuntimeStyle) {
 		*r = cefTypes.CEF_RUNTIME_STYLE_ALLOY
 	})
 	u.chromium.SetOnPreKeyEvent(s.onPreKey)
 	u.chromium.SetOnBeforeBrowse(func(sender lcl.IObject, browser cef.ICefBrowser, frame cef.ICefFrame, request cef.ICefRequest, gesture, redirect bool, cancel *bool) {
 		*cancel = request.GetUrl() != html
+	})
+	u.chromium.SetOnGetResourceHandler(func(sender lcl.IObject, browser cef.ICefBrowser, frame cef.ICefFrame, request cef.ICefRequest, h *cef.IEngResourceHandler) {
+		if request.GetUrl() == html {
+			*h = serve(browser, frame, request, body)
+		}
 	})
 	u.chromium.SetOnDragEnter(func(sender lcl.IObject, browser cef.ICefBrowser, data cef.ICefDragData, mask cefTypes.TCefDragOperations, cancel *bool) {
 		*cancel = data.IsLink() || data.IsFile()
@@ -61,6 +72,7 @@ func (s *Shell) newUIView(html string, handle func(message)) *uiView {
 		*handled = true
 		if m.Op == "ready" {
 			u.ready = true
+			u.last = nil
 		}
 		later(func() { handle(m) })
 	})
@@ -69,6 +81,38 @@ func (s *Shell) newUIView(html string, handle func(message)) *uiView {
 	}
 	u.chromium.CreateBrowserWithStrBVComponentRContextDValue(html, u.view, s.uiCtx, nil)
 	return u
+}
+
+func serve(browser cef.ICefBrowser, frame cef.ICefFrame, request cef.ICefRequest, body []byte) cef.IEngResourceHandler {
+	var h cef.IEngResourceHandler
+	for h == nil || h.AsIntfResourceHandler() == 0 {
+		h = cef.NewEngResourceHandler(browser, frame, "https", request)
+	}
+	off := 0
+	read := func(out uintptr, size int32, n *int32) bool {
+		c := copy(unsafe.Slice((*byte)(unsafe.Add(nil, out)), int(size)), body[off:])
+		off += c
+		*n = int32(c)
+		return c > 0
+	}
+	h.SetOnResourceProcessRequest(func(request cef.ICefRequest, callback cef.ICefCallback) bool {
+		callback.Cont()
+		return true
+	})
+	h.SetOnResourceGetResponseHeaders(func(response cef.ICefResponse, length *int64, redirect *string) {
+		response.SetStatus(200)
+		response.SetStatusText("OK")
+		response.SetMimeType("text/html")
+		response.SetCharset("utf-8")
+		*length = int64(len(body))
+	})
+	h.SetOnResourceReadResponse(func(out uintptr, size int32, n *int32, callback cef.ICefCallback) bool {
+		return read(out, size, n)
+	})
+	h.SetOnResourceRead(func(out uintptr, size int32, n *int32, callback cef.ICefResourceReadCallback) bool {
+		return read(out, size, n)
+	})
+	return cef.AsEngResourceHandler(h.AsIntfResourceHandler())
 }
 
 func decode(msg cef.ICefProcessMessage) (message, bool) {
@@ -102,12 +146,31 @@ func (u *uiView) emit(name string, data any) {
 	if u == nil || !u.ready {
 		return
 	}
-	browser := u.chromium.Browser()
-	if browser == nil || !browser.IsValid() {
+	payload, err := (&ipc.ProcessMessage{Type: ipc.MT_EVENT_GO_EMIT, Name: name, Data: []any{data}}).ToJSON()
+	if err != nil {
+		return
+	}
+	u.send(payload)
+}
+
+func (u *uiView) emitState(name string, data any) {
+	if u == nil || !u.ready {
 		return
 	}
 	payload, err := (&ipc.ProcessMessage{Type: ipc.MT_EVENT_GO_EMIT, Name: name, Data: []any{data}}).ToJSON()
-	if err != nil {
+	if err != nil || u.last[name] == string(payload) {
+		return
+	}
+	if u.last == nil {
+		u.last = map[string]string{}
+	}
+	u.last[name] = string(payload)
+	u.send(payload)
+}
+
+func (u *uiView) send(payload []byte) {
+	browser := u.chromium.Browser()
+	if browser == nil || !browser.IsValid() {
 		return
 	}
 	pm := cef.ProcessMessageRef.New("postMessage")

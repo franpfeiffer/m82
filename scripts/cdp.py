@@ -1,20 +1,11 @@
-import base64, json, os, socket, struct, sys, urllib.parse, urllib.request
+import base64, json, os, socket, struct, sys, urllib.request
 
 
 def target(port, which):
     def match(u):
-        d = urllib.parse.unquote(u)
-        if which == "sidebar":
-            return u.startswith("data:") and 'id="tabs"' in d
-        if which == "palette":
-            return u.startswith("data:") and 'id="q"' in d
-        if which == "glancebar":
-            return u.startswith("data:") and 'id="expand"' in d
-        if which == "settings":
-            return u.startswith("data:") and '<title>m82 Settings</title>' in d
-        if which == "tasks":
-            return u.startswith("data:") and '<title>m82 Task Manager</title>' in d
-        return not u.startswith(("data:", "devtools")) and which in u
+        if which in ("sidebar", "palette", "glancebar", "settings", "tasks"):
+            return u == "https://m82.invalid/" + which
+        return not u.startswith(("https://m82.invalid/", "devtools")) and which in u
     pages = json.load(urllib.request.urlopen(f"http://127.0.0.1:{port}/json"))
     return next(t for t in pages if t["type"] == "page" and match(t["url"]))
 

@@ -782,7 +782,30 @@ func (s *Shell) changed() {
 }
 
 func (s *Shell) save() {
-	sess := store.Session{Closed: s.closed, Workspace: s.space}
+	sess := s.session()
+	s.saver.Lock()
+	pending := s.saver.next != nil
+	s.saver.next = &sess
+	s.saver.Unlock()
+	if !pending {
+		time.AfterFunc(400*time.Millisecond, s.writeSession)
+	}
+}
+
+func (s *Shell) writeSession() {
+	s.saver.write.Lock()
+	defer s.saver.write.Unlock()
+	s.saver.Lock()
+	next := s.saver.next
+	s.saver.next = nil
+	s.saver.Unlock()
+	if next != nil {
+		_ = s.store.SaveSession(*next)
+	}
+}
+
+func (s *Shell) session() store.Session {
+	sess := store.Session{Closed: slices.Clone(s.closed), Workspace: s.space}
 	if s.space == privateSpace {
 		sess.Workspace = s.lastNormal
 	}
@@ -805,10 +828,19 @@ func (s *Shell) save() {
 		}
 		sess.Tabs = append(sess.Tabs, store.SavedTab{URL: t.URL, Title: t.Title, Pinned: t.Pinned, Home: t.Home, Workspace: t.Space, Folder: t.Folder, Key: t.Key})
 	}
-	_ = s.store.SaveSession(sess)
+	return sess
 }
 
 func (s *Shell) push() {
+	if s.pushing || s.side == nil {
+		return
+	}
+	s.pushing = true
+	later(s.flush)
+}
+
+func (s *Shell) flush() {
+	s.pushing = false
 	if s.side == nil {
 		return
 	}
@@ -842,5 +874,5 @@ func (s *Shell) push() {
 	if s.active != nil {
 		st.Bookmarked = s.marks.Has(s.active.URL)
 	}
-	s.side.emit("state", st)
+	s.side.emitState("state", st)
 }

@@ -14,7 +14,7 @@ This doc is the handoff for working on m82 directly on the user's Linux machine.
 - Built with `CGO_ENABLED=0` (`scripts/package.sh linux`). energy loads `libenergy-gtk3.so` and `libcef.so` with its own dlopen and calls them through syscalls, not cgo.
 - **Consequence: Go threads are not real pthreads.** Go creates them with raw `clone`, so they have no glibc TLS. Any call into CEF or libenergy from a goroutine segfaults sooner or later. The app's main thread is safe, and so are callbacks that CEF makes on its own threads. That is why, on Linux only:
   - `later()` (`internal/shell/later_linux.go`) just appends to a Go queue.
-  - `pump()` is a UI-thread task started in `Shell.Start` that runs the queue and re-posts itself every 10ms. It creates one `EngTask` and reposts that same task forever (see gotchas.md, "NewEngTask").
+  - `pump()` is a UI-thread task started in `Shell.Start` that runs the queue and re-posts itself every 10ms, backing off to 50ms after about a second with an empty queue. It creates one `EngTask` and reposts that same task forever (see gotchas.md, "NewEngTask").
   - Any new goroutine must hand results back through `later()` and never touch `cef.*`, `lcl.*`, a view, a browser or `emit` directly.
 - `app.SetDisableZygote(true)` in `main.go`: the Go binary can't act as Chromium's zygote. Without it the GPU process fails with `launch failed error_code=1002` and `GPU process isn't usable. Goodbye.`
 - The sandbox is off on every OS (libenergy defaults `NoSandbox`). Don't try to turn it on piecemeal; see gotchas.md.
@@ -85,7 +85,7 @@ Each item needs reproducing on the real machine before it is fixed. Platform cod
     `focusContent()` now refuses to focus while the window is inactive, so all of these must happen while m82 is focused.
 11. **Audio and video.** The prebuilt CEF has no proprietary codecs (H.264/AAC) and no Widevine, by design. Check that YouTube plays (VP9/Opus) and that the tab speaker icon appears.
 12. **Downloads.** The default directory and the "open" and "reveal" behaviour with `xdg-open`.
-13. **Memory and CPU.** The pump wakes the UI thread 100 times a second. Check that idle CPU stays near 0%.
+13. **Memory and CPU.** The pump wakes the UI thread 100 times a second while busy and 20 times a second when idle. Check that idle CPU stays near 0%.
 
 ## Building and running a test copy on Linux
 

@@ -41,8 +41,22 @@ function host(u) {
     }
 }
 
+let rows = new Map();
+let icons = new Map();
+let nextRows = new Map();
+let nextIcons = new Map();
+
+const iconKey = (t) => `${t.id}|${t.icon || label(t).charAt(0)}`;
+
 function icon(t) {
+    const key = iconKey(t);
+    const old = icons.get(key);
+    if (old) {
+        nextIcons.set(key, old);
+        return old;
+    }
     const el = document.createElement("span");
+    nextIcons.set(key, el);
     el.className = "icon";
     const letter = () => { el.textContent = label(t).charAt(0).toUpperCase(); };
     if (t.icon) {
@@ -119,8 +133,9 @@ function folderGroup(f) {
         const done = (keep) => {
             if (renamingFolder !== f.id) return;
             renamingFolder = 0;
+            render();
             if (keep) send("renameFolder", { id: f.id, text: input.value });
-            else { render(); send("content"); }
+            else send("content");
         };
         input.onkeydown = (e) => {
             if (e.key === "Enter") done(true);
@@ -207,21 +222,41 @@ function render() {
     const normal = document.createDocumentFragment();
     const folders = new Map((state.folders || []).map((f) => [f.id, f]));
     const groups = new Map();
+    const split = !!current()?.split;
+    const keep = renamingFolder && tabsEl.querySelector(".folder input");
+    const cached = (t, i) => {
+        const key = JSON.stringify([t, i, state.active, split]);
+        const r = rows.get(t.id);
+        const ik = iconKey(t);
+        if (r && r.key === key && icons.has(ik)) nextIcons.set(ik, icons.get(ik));
+        const li = r && r.key === key ? r.li : row(t, i);
+        nextRows.set(t.id, { key, li });
+        return li;
+    };
     state.tabs.forEach((t, i) => {
-        if (t.pinned) { pinned.append(row(t, i)); return; }
+        if (t.pinned) { pinned.append(cached(t, i)); return; }
         if (t.space !== state.space) return;
+        if (keep) {
+            if (rows.has(t.id)) nextRows.set(t.id, rows.get(t.id));
+            if (icons.has(iconKey(t))) nextIcons.set(iconKey(t), icons.get(iconKey(t)));
+            return;
+        }
         const f = t.folder && folders.get(t.folder);
-        if (!f) { normal.append(row(t, i)); return; }
+        if (!f) { normal.append(cached(t, i)); return; }
         let g = groups.get(f.id);
         if (!g) { g = folderGroup(f); groups.set(f.id, g); normal.append(g.el); }
         g.n++;
         g.count.textContent = g.n;
-        if (!f.collapsed || t.id === state.active) g.list.append(row(t, i));
+        if (!f.collapsed || t.id === state.active) g.list.append(cached(t, i));
     });
+    rows = nextRows;
+    icons = nextIcons;
+    nextRows = new Map();
+    nextIcons = new Map();
     renderSpaces();
     document.body.classList.toggle("private", state.space === -1);
     pinnedEl.replaceChildren(pinned);
-    if (!(renamingFolder && tabsEl.querySelector(".folder input"))) tabsEl.replaceChildren(normal);
+    if (!keep) tabsEl.replaceChildren(normal);
 
     $("#back").disabled = !state.canBack;
     $("#forward").disabled = !state.canForward;
@@ -370,8 +405,9 @@ function renderSpaces() {
             const done = (keep) => {
                 if (renaming !== w.id) return;
                 renaming = 0;
+                render();
                 if (keep) send("renameSpace", { id: w.id, text: input.value });
-                else { render(); send("content"); }
+                else send("content");
             };
             input.onkeydown = (e) => {
                 if (e.key === "Enter") done(true);
