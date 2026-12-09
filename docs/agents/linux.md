@@ -39,6 +39,7 @@ Most of these were reproduced in an x86_64 Ubuntu 24.04 container (Xvfb plus ope
 | 0.5.6 | Ctrl+T command bar takes one key, then focus vanishes | `place()` called `SetVisible(true)` on overlays that were already visible, and on Linux that re-activates them | `show(ov, on)` only toggles on change |
 | 0.5.6 | switching workspace bounces back to m82 | the same re-activation on every bounds change, plus focus calls while inactive | `show()`, and `mayFocus()` (non-mac focus only when `s.win.IsActive()`) |
 | 0.5.7 | OAuth "Sign in with Google" crashes | CEF's default popup window for `window.open` with features | `popupWindow` in `popup.go`, an m82-owned window that keeps `window.opener` |
+| 0.5.32 | Sync setup, password CSV import and folder pickers did nothing | they shelled out to `zenity`/`kdialog`, which Omarchy doesn't ship | text and passphrase prompts use the command bar (`prompt`, `ask` mode); file and folder pickers use the XDG FileChooser portal over D-Bus, with zenity/kdialog only as a fallback |
 
 Walker: the user said m82 didn't show up even after 0.5.5. In the container the `.desktop` file was written correctly. On the real machine:
 - Check that the file exists and that its `Exec=` points to an existing `m82`.

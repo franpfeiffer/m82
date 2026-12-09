@@ -24,6 +24,10 @@ form svg { flex: none; color: var(--muted); }
 
 #q::placeholder { color: var(--muted); }
 
+#t { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px 2px; }
+#t[hidden] { display: none; }
+#t span { color: var(--muted); font-size: 12px; line-height: 1.4; }
+
 ul { list-style: none; display: flex; flex-direction: column; gap: 2px; }
 ul:not(:empty) { border-top: 1px solid var(--line); padding-top: 6px; margin-top: 2px; }
 
@@ -45,6 +49,7 @@ li svg { flex: none; color: var(--muted); }
 </style>
 </head>
 <body>
+<div id="t" hidden><b></b><span></span></div>
 <form id="f" autocomplete="off">
     <svg viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3"/></svg>
     <input id="q" spellcheck="false" placeholder="Search or enter address">

@@ -41,11 +41,20 @@ var pages = []item{
 
 var client = &http.Client{Timeout: 1500 * time.Millisecond}
 
+var prompter func(title, message string, secret bool, done func(string))
+
+func (s *Shell) prompt(title, message string, secret bool, done func(string)) {
+	s.openPalette("ask")
+	s.asking = done
+	s.palette.emit("ask", map[string]any{"title": title, "message": message, "secret": secret})
+}
+
 func (s *Shell) openPalette(mode string) {
 	s.closeExtension()
 	s.closeGlance()
 	s.paletteMode = mode
 	s.paletteOpen = true
+	s.asking = nil
 	s.paletteAt = time.Now()
 	s.peeking = false
 	s.place()
@@ -53,7 +62,7 @@ func (s *Shell) openPalette(mode string) {
 	var items []item
 	if mode == "url" && s.active != nil {
 		text = s.active.URL
-	} else {
+	} else if mode != "ask" {
 		items = s.bookmarkItems("", 8)
 	}
 	s.palette.emit("open", map[string]any{"mode": mode, "text": text, "items": items})
@@ -77,6 +86,7 @@ func (s *Shell) closePalette(refocus bool) {
 		return
 	}
 	s.paletteOpen = false
+	s.asking = nil
 	s.place()
 	keyMain()
 	if refocus && !s.keyTarget() {
@@ -97,7 +107,16 @@ func (s *Shell) dismissPalette() {
 func (s *Shell) onPalette(m message) {
 	switch m.Op {
 	case "query":
-		s.query(s.palette, m.Seq, m.Text)
+		if s.asking == nil {
+			s.query(s.palette, m.Seq, m.Text)
+		}
+	case "answer":
+		done := s.asking
+		s.closePalette(false)
+		s.focusContent()
+		if done != nil && m.Text != "" {
+			done(m.Text)
+		}
 	case "height":
 		if m.Height > 0 {
 			s.paletteH = min(m.Height, s.height-s.height/6-gap)

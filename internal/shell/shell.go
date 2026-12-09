@@ -82,6 +82,7 @@ type Shell struct {
 	screenY       int32
 	paletteOpen   bool
 	paletteMode   string
+	asking        func(string)
 	paletteAt     time.Time
 	paletteH      int32
 
@@ -129,6 +130,7 @@ func New(st *store.Store, ui fs.FS, quit func(), version string) *Shell {
 	s.fillJS, _ = readFile(ui, "ui/fill.js")
 	s.glanceJS, _ = readFile(ui, "ui/glance.js")
 	s.popupJS, _ = readFile(ui, "ui/popup.js")
+	prompter = s.prompt
 	return s
 }
 
