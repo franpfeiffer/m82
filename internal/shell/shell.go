@@ -218,6 +218,9 @@ func (s *Shell) layout() {
 	s.dev.CreatePanel()
 	s.dev.SetToFillLayout()
 	s.dev.SetBackgroundColor(bg)
+	s.dev.SetOnGetPreferredSize(func(sender lcl.IObject, v cef.ICefView, r *cef.TCefSize) {
+		*r = cef.TCefSize{Width: 1, Height: 1}
+	})
 	s.dev.SetVisible(false)
 	s.column.AddChildView(s.dev.AsView())
 
