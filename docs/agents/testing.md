@@ -28,8 +28,10 @@ mkdir -p "$T" && ditto /Applications/m82.app "$T/m82.app"
 go build -tags CEF150 -ldflags "-X main.keychain=mock" -o "$T/m82.app/Contents/MacOS/m82" .
 for h in "$T"/m82.app/Contents/Frameworks/m82\ Helper*.app; do cp "$T/m82.app/Contents/MacOS/m82" "$h/Contents/MacOS/$(basename "$h" .app)"; done
 codesign -f -s - --deep "$T/m82.app"
-M82_PROFILE="$SCRATCH/profile" M82_DEBUG_PORT=9333 "$T/m82.app/Contents/MacOS/m82" > "$SCRATCH/run.log" 2>&1 &
+open -g -n -a "$T/m82.app" --env M82_PROFILE="$SCRATCH/profile" --env M82_DEBUG_PORT=9333 --stdout "$SCRATCH/run.log" --stderr "$SCRATCH/run.log"
 ```
+
+- Launch with `open -g` so the test copy never takes focus. Started directly, it comes to the front while the user is typing, and their keys land in it: a ⌘W meant for another app closed its active tab and looked like a session-restore bug.
 
 
 - Copy the binary into the helper apps too. Renderers, the GPU process and utilities run from them, so code in renderer hooks (`SetOnContextCreated`) only changes when the helpers do.

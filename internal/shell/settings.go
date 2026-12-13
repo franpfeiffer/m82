@@ -26,6 +26,7 @@ type settingsState struct {
 	Accent     string           `json:"accent"`
 	AV1        bool             `json:"av1"`
 	Shared     bool             `json:"shared"`
+	GPU        bool             `json:"gpu"`
 	Downloads  string           `json:"downloads"`
 	Sync       string           `json:"sync"`
 	SyncLocked bool             `json:"syncLocked"`
@@ -100,6 +101,7 @@ func (s *Shell) pushSettings() {
 		Accent:    s.settings.Accent,
 		AV1:       s.settings.AV1,
 		Shared:    s.settings.SharedProcesses,
+		GPU:       !s.settings.NoGPU,
 		Downloads: downloadDir(),
 		Sync:      s.settings.SyncDir,
 	}
@@ -130,6 +132,9 @@ func (s *Shell) onSettings(m message) {
 		_ = s.store.SaveSettings(s.settings)
 	case "shared":
 		s.settings.SharedProcesses = m.Allow
+		_ = s.store.SaveSettings(s.settings)
+	case "gpu":
+		s.settings.NoGPU = !m.Allow
 		_ = s.store.SaveSettings(s.settings)
 	case "unload":
 		if slices.Contains(unloadChoices, m.To) {

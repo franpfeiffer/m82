@@ -96,7 +96,7 @@ func main() {
 			*result = true
 		})
 	}
-	if os.Getenv("M82_GPU") != "0" {
+	if os.Getenv("M82_GPU") != "0" && !settings.NoGPU {
 		app.SetEnableGPU(true)
 	}
 	app.SetExternalMessagePump(false)

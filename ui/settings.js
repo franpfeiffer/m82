@@ -42,6 +42,7 @@ function render(st) {
 
     toggle("av1", st.av1);
     toggle("shared", st.shared);
+    toggle("gpu", st.gpu);
 
     $("downloads").textContent = st.downloads;
     $("downloads").title = st.downloads;
