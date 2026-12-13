@@ -52,7 +52,11 @@ echo "$cef_sha256  cef.tar.bz2" | verify 256
 echo "$lib_sha256  libenergy.zip" | verify 256
 if [[ ! -d "$dir/cef/Release" || ! -f "$dir/lib/$lib_file" ]]; then
     tar -xjf cef.tar.bz2 -C "$dir/cef" --strip-components=1
-    unzip -oq libenergy.zip -d "$dir/lib"
+    if command -v unzip >/dev/null; then
+        unzip -oq libenergy.zip -d "$dir/lib"
+    else
+        "$(command -v python || command -v python3)" -m zipfile -e libenergy.zip "$dir/lib"
+    fi
 fi
 
 if [[ "$os-$arch" == "darwin-arm64" ]]; then
