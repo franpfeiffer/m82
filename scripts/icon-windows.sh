@@ -3,13 +3,16 @@ set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
 svg="${1:-$root/assets/icon-scope.svg}"
+small="${2:-$root/assets/icon-small.svg}"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 
 swiftc -O -o "$work/render" "$root/scripts/render-icon.swift"
 sizes=(16 24 32 48 64 128 256)
 for size in "${sizes[@]}"; do
-    "$work/render" "$svg" "$work/$size.png" "$size"
+    src="$svg"
+    ((size <= 32)) && src="$small"
+    "$work/render" "$src" "$work/$size.png" "$size"
 done
 python3 -I - "$work" "$root/assets/m82.ico" "${sizes[@]}" <<'PY'
 import struct, sys

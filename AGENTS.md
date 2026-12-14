@@ -22,5 +22,5 @@ Read before working:
 - Never read, print or commit signing material: `.p8`, `.p12`, keys, passwords, `~/.m82-signing/`.
 - Commit only when asked. Never add a `Co-Authored-By` line.
 - The user creates and pushes tags unless they ask you to. Ask before deleting or re-pushing a tag.
-- The logo is original (`assets/icon-scope.svg`). Don't use Call of Duty or Activision artwork.
+- The logo is original (`assets/icon-scope.svg`, with `assets/icon-small.svg` for 32px and below). Regenerate `m82.icns` and `m82.ico` with `scripts/icon-macos.sh` and `scripts/icon-windows.sh`. Don't use Call of Duty or Activision artwork.
 - Streaming DRM (Widevine) and proprietary codecs (H.264/AAC) are intentionally absent. The prebuilt CEF minimal build has neither, and the user won't pay for castLabs or trade performance for them. On YouTube, `ui/aac.js` and `ui/mse.js` work around AAC-only uploads by decoding AAC-LC in JS and re-encoding to Opus with WebCodecs. H.264-only uploads still don't play until YouTube adds VP9.
