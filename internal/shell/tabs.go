@@ -266,6 +266,7 @@ func (s *Shell) tabOf(c cef.IChromium_150) *Tab {
 func (s *Shell) newView(url string, chrome bool, ctx cef.ICefRequestContext) (cef.IChromium_150, cef.ICEFBrowserViewComponent_150) {
 	var v cef.ICEFBrowserViewComponent_150
 	c, v := s.makeView(url, chrome, ctx, func() { s.content.RemoveChildView(v.BrowserView()) })
+	v.SetVisible(false)
 	s.content.AddChildView(v.BrowserView())
 	s.watchFullscreen(c)
 	return c, v

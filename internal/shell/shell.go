@@ -412,7 +412,7 @@ func (s *Shell) tick() {
 				}
 			})
 		case <-second.C:
-			if linux {
+			if !mac {
 				if d := systemDark(); d == dark {
 					continue
 				} else {
