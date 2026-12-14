@@ -2,6 +2,7 @@ package shell
 
 import (
 	"net/url"
+	"slices"
 	"strings"
 
 	"github.com/energye/cef/cef"
@@ -150,6 +151,10 @@ func (s *Shell) ask(c cef.IChromium_150, cefID uint64, origin string, kinds, lab
 	t := s.tabOf(c)
 	if t == nil {
 		answer(false)
+		return
+	}
+	if t == s.active && slices.Equal(kinds, []string{"downloads"}) {
+		answer(true)
 		return
 	}
 	s.nextPrompt++
