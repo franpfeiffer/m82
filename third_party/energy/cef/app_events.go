@@ -33,6 +33,9 @@ const (
 func (m *Application) initDefaultEvent() {
 	logger.Debug("Application.initDefaultEvent")
 	m.ICefApplication.SetOnContextCreated(m.applicationOnContextCreated)
+	m.ICefApplication.SetOnContextReleased(func(browser cef.ICefBrowser, frame cef.ICefFrame, context cef.ICefv8Context) {
+		delete(m.postMessage, frame.GetIdentifier())
+	})
 	m.ICefApplication.SetOnProcessMessageReceived(m.applicationOnProcessMessageReceived)
 	m.ICefApplication.SetOnRegCustomSchemes(m.applicationOnRegCustomSchemes)
 	m.ICefApplication.SetOnContextInitialized(m.applicationOnContextInitialized)
@@ -57,9 +60,9 @@ func (m *Application) SetOnContextInitializedEvent(fn cef.TOnContextInitializedE
 func (m *Application) applicationOnContextCreated(browser cef.ICefBrowser, frame cef.ICefFrame, context cef.ICefv8Context) {
 	logger.Debug("Application.OnContextCreated")
 	if m.postMessage == nil {
-		m.postMessage = make(map[int32]*tPostMessage)
+		m.postMessage = make(map[cef.TCefFrameIdentifier]*tPostMessage)
 	}
-	m.postMessage[browser.GetIdentifier()] = makePostMessageObject(browser, frame, context)
+	m.postMessage[frame.GetIdentifier()] = makePostMessageObject(browser, frame, context)
 	frame.ExecuteJavaScript(string(internalIPC.JSIPC), "", 0)
 	frame.ExecuteJavaScript(string(internalIPC.JSDrag), "", 0)
 	if m.onContextCreated != nil {
@@ -74,7 +77,11 @@ func (m *Application) applicationOnProcessMessageReceived(browser cef.ICefBrowse
 	defer func() {
 		message.Release()
 	}()
-	if pm := m.postMessage[browser.GetIdentifier()]; pm != nil && name == internalPostMessageName {
+	var pm *tPostMessage
+	if frame != nil {
+		pm = m.postMessage[frame.GetIdentifier()]
+	}
+	if pm != nil && name == internalPostMessageName {
 		callback, ok := pm.eventCallbacks[internalRenderProcessMessageName]
 		if !ok {
 			return

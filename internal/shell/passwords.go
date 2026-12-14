@@ -3,6 +3,7 @@ package shell
 import (
 	"encoding/json"
 	"net/url"
+	"strings"
 
 	"github.com/energye/cef/cef"
 	cefTypes "github.com/energye/cef/cef/types"
@@ -28,6 +29,9 @@ type fillOffer struct {
 
 	tab       *Tab
 	origin    string
+	saved     string
+	top       string
+	frame     string
 	dismissed bool
 }
 
@@ -42,7 +46,10 @@ func (s *Shell) handlePasswords(c cef.IChromium_150) {
 		if web && s.popupJS != "" {
 			frame.ExecuteJavaScript(s.popupJS, u, 0)
 		}
-		if !frame.IsMain() || s.captureJS == "" {
+		if web && s.captureJS != "" {
+			frame.ExecuteJavaScript(s.captureJS, u, 0)
+		}
+		if !frame.IsMain() {
 			return
 		}
 		later(func() {
@@ -52,15 +59,15 @@ func (s *Shell) handlePasswords(c cef.IChromium_150) {
 			}
 		})
 		if web {
-			frame.ExecuteJavaScript(s.captureJS, u, 0)
 			frame.ExecuteJavaScript(s.glanceJS, u, 0)
 		}
 	})
 	c.SetOnProcessMessageReceived(func(sender lcl.IObject, browser cef.ICefBrowser, frame cef.ICefFrame, src cefTypes.TCefProcessId, msg cef.ICefProcessMessage, handled *bool) {
-		if frame == nil || !frame.IsMain() || !owns(c, browser) {
+		if frame == nil || !owns(c, browser) {
 			return
 		}
-		if msg.GetName() == "m82pid" {
+		main := frame.IsMain()
+		if msg.GetName() == "m82pid" && main {
 			*handled = true
 			pid := int(msg.GetArgumentList().GetInt(0))
 			later(func() {
@@ -71,16 +78,20 @@ func (s *Shell) handlePasswords(c cef.IChromium_150) {
 			return
 		}
 		m, ok := decode(msg)
-		if !ok {
+		if !ok || !main && m.Op != "credential" && m.Op != "fill" {
 			return
 		}
 		*handled = true
 		origin := siteOf(frame.GetUrl())
+		id := ""
+		if !main {
+			id = string(frame.GetIdentifier())
+		}
 		switch m.Op {
 		case "credential":
 			later(func() { s.captured(c, origin, m.User, m.Pass) })
 		case "fill":
-			later(func() { s.offerFill(c, origin) })
+			later(func() { s.offerFill(c, origin, id) })
 		case "audible":
 			on := m.Allow
 			later(func() {
@@ -141,31 +152,66 @@ func secure(origin string) bool {
 	return u.Scheme == "https" || u.Scheme == "http" && (h == "localhost" || h == "127.0.0.1" || h == "::1")
 }
 
-func (s *Shell) offerFill(c cef.IChromium_150, origin string) {
+func (s *Shell) offerFill(c cef.IChromium_150, origin, frame string) {
 	t := s.tabOf(c)
-	if t == nil || t.Private || !secure(origin) || siteOf(t.URL) != origin {
+	if t == nil || t.Private || !secure(origin) || frame == "" && siteOf(t.URL) != origin {
 		return
 	}
-	if o := s.offer; o != nil && o.tab == t && o.origin == origin {
+	if o := s.offer; o != nil && o.tab == t && o.origin == origin && o.frame == frame {
 		return
 	}
-	creds, err := s.vault.Lookup(origin)
-	if err != nil || len(creds) == 0 {
+	saved, creds := s.logins(origin)
+	if len(creds) == 0 {
 		return
 	}
 	users := make([]string, len(creds))
 	for i, c := range creds {
 		users[i] = c.Username
 	}
-	s.offer = &fillOffer{Host: displayHost(origin), Users: users, tab: t, origin: origin}
+	s.offer = &fillOffer{Host: displayHost(origin), Users: users, tab: t, origin: origin, saved: saved, top: siteOf(t.URL), frame: frame}
 	if t == s.active {
 		s.revealPrompt()
 	}
 	s.push()
 }
 
+func (o *fillOffer) target() cef.ICefFrame {
+	b := o.tab.chromium.Browser()
+	if b == nil || !b.IsValid() {
+		return nil
+	}
+	if o.frame == "" {
+		return b.GetMainFrame()
+	}
+	if b, ok := b.(cef.ICefBrowser_150); ok {
+		if f := b.GetFrameByIdentifier(o.frame); f != nil && f.IsValid() {
+			return f
+		}
+	}
+	return nil
+}
+
+func (s *Shell) logins(origin string) (string, []vault.Credential) {
+	creds, _ := s.vault.Lookup(origin)
+	if len(creds) > 0 {
+		return origin, creds
+	}
+	u, err := url.Parse(origin)
+	if err != nil || u.Host == "" {
+		return origin, nil
+	}
+	if h, ok := strings.CutPrefix(u.Host, "www."); ok {
+		u.Host = h
+	} else {
+		u.Host = "www." + u.Host
+	}
+	alt := u.Scheme + "://" + u.Host
+	creds, _ = s.vault.Lookup(alt)
+	return alt, creds
+}
+
 func (s *Shell) currentFill() *fillOffer {
-	if o := s.offer; o != nil && !o.dismissed && o.tab == s.active && siteOf(o.tab.URL) == o.origin {
+	if o := s.offer; o != nil && !o.dismissed && o.tab == s.active && siteOf(o.tab.URL) == o.top {
 		return o
 	}
 	return nil
@@ -178,14 +224,14 @@ func (s *Shell) answerFill(i int) {
 	}
 	o.dismissed = true
 	if i >= 0 && i < len(o.Users) && o.tab.chromium != nil && s.fillJS != "" {
-		if f := o.tab.chromium.Browser().GetMainFrame(); f != nil && siteOf(f.GetUrl()) == o.origin {
-			creds, _ := s.vault.Lookup(o.origin)
+		if f := o.target(); f != nil && siteOf(f.GetUrl()) == o.origin {
+			creds, _ := s.vault.Lookup(o.saved)
 			for _, c := range creds {
 				if c.Username == o.Users[i] {
 					user, _ := json.Marshal(c.Username)
 					pass, _ := json.Marshal(c.Password)
 					f.ExecuteJavaScript(s.fillJS+"("+string(user)+","+string(pass)+")", f.GetUrl(), 0)
-					go s.vault.Touch(o.origin, c.Username)
+					go s.vault.Touch(o.saved, c.Username)
 					break
 				}
 			}

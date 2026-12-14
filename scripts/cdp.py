@@ -7,7 +7,7 @@ def target(port, which):
             return u == "https://m82.invalid/" + which
         return not u.startswith(("https://m82.invalid/", "devtools")) and which in u
     pages = json.load(urllib.request.urlopen(f"http://127.0.0.1:{port}/json"))
-    return next(t for t in pages if t["type"] == "page" and match(t["url"]))
+    return next(t for t in pages if t["type"] in ("page", "iframe") and match(t["url"]))
 
 
 def call(port, which, method, params):
