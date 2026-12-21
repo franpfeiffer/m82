@@ -2,12 +2,15 @@ package main
 
 import (
 	"embed"
+	"encoding/base64"
+	"encoding/json"
 	"fmt"
 	"net/url"
 	"os"
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync"
 
 	cefapi "github.com/energye/cef/cef"
 	cefTypes "github.com/energye/cef/cef/types"
@@ -124,6 +127,9 @@ func main() {
 			}
 			frame.ExecuteJavaScript(aacJS, "", 0)
 		}
+		if u, err := url.Parse(frame.GetUrl()); err == nil && u.Hostname() == "web.whatsapp.com" {
+			frame.ExecuteJavaScript(h264JS(), "", 0)
+		}
 	})
 
 	switch {
@@ -161,6 +167,15 @@ func youtubeAAC() string {
 	mse, _ := ui.ReadFile("ui/mse.js")
 	return "(() => {\nlet load;\nfunction Transcoder() {\nload = load || (() => {\n" + string(dec) + "\nreturn Transcoder;\n})();\nreturn new load();\n}\n" + string(mse) + "})();"
 }
+
+var h264JS = sync.OnceValue(func() string {
+	dec, _ := ui.ReadFile("ui/aac.js")
+	worker, _ := ui.ReadFile("ui/h264.js")
+	page, _ := ui.ReadFile("ui/h264page.js")
+	wasm, _ := ui.ReadFile("ui/h264.wasm")
+	src, _ := json.Marshal(string(dec) + "\n" + string(worker))
+	return "(() => {\nconst WORKER = " + string(src) + ";\nconst WASM = \"" + base64.StdEncoding.EncodeToString(wasm) + "\";\n" + string(page) + "})();"
+})
 
 func youtube(host string) bool {
 	return host == "youtube.com" || strings.HasSuffix(host, ".youtube.com") || host == "youtube-nocookie.com" || strings.HasSuffix(host, ".youtube-nocookie.com")

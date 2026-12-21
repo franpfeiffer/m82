@@ -602,6 +602,16 @@ const parseInit = (b, moov) => {
     if (!entry || entry.type !== "mp4a") {
         throw new Error("mp4: not mp4a");
     }
+    const trex = path(b, moov, "mvex", "trex");
+    return {
+        timescale,
+        asc: audioConfig(b, entry),
+        duration: trex ? u32(b, trex.body + 12) : 0,
+        size: trex ? u32(b, trex.body + 16) : 0,
+    };
+};
+
+const audioConfig = (b, entry) => {
     const esds = child(b, entry, "esds", 28);
     if (!esds) {
         throw new Error("mp4: no esds");
@@ -620,13 +630,7 @@ const parseInit = (b, moov) => {
     if (d.tag !== 5) {
         throw new Error("mp4: no audio config");
     }
-    const trex = path(b, moov, "mvex", "trex");
-    return {
-        timescale,
-        asc: b.slice(d.body, d.end),
-        duration: trex ? u32(b, trex.body + 12) : 0,
-        size: trex ? u32(b, trex.body + 16) : 0,
-    };
+    return b.slice(d.body, d.end);
 };
 
 const parseFragment = (b, moof, init) => {
