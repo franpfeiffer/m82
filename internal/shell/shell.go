@@ -443,6 +443,7 @@ func (s *Shell) canClose(sender lcl.IObject, w cef.ICefWindow, result *bool) {
 		s.save()
 		s.writeSession()
 		_ = s.history.Flush()
+		cef.CookieManagerRef.Global(nil).FlushStore(nil)
 	}
 	*result = true
 }
